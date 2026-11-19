@@ -5,6 +5,7 @@ import (
   "crypto/rand"
   "encoding/json"
   "errors"
+  "fmt"
   "golang.org/x/crypto/argon2"
   "golang.org/x/crypto/nacl/secretbox"
   "github.com/jarmo/secrets/secret"
@@ -47,10 +48,28 @@ func Encrypt(password []byte, secrets []secret.Secret) Encrypted {
 }
 
 func Decrypt(password []byte, encryptedSecrets Encrypted) ([]secret.Secret, error) {
-  salt, _ := base64.StdEncoding.DecodeString(encryptedSecrets.Salt)
-  secretKey := secretKey(password, salt, encryptedSecrets.Params)
-  data, _ := base64.StdEncoding.DecodeString(encryptedSecrets.Data)
-  nonceBytes, _ := base64.StdEncoding.DecodeString(encryptedSecrets.Nonce)
+  params := encryptedSecrets.Params
+  if params["Time"] < 1 || params["Time"] > 10 ||
+    params["Memory"] < 8 || params["Memory"] > 256*1024 ||
+    params["Threads"] < 1 || params["Threads"] > 16 ||
+    params["Memory"] < 8*params["Threads"] {
+    return nil, errors.New("Invalid vault format: unsupported Argon2id parameters")
+  }
+
+  salt, err := base64.StdEncoding.DecodeString(encryptedSecrets.Salt)
+  if err != nil || len(salt) != 32 {
+    return nil, errors.New("Invalid vault format: invalid salt")
+  }
+  data, err := base64.StdEncoding.DecodeString(encryptedSecrets.Data)
+  if err != nil || len(data) < secretbox.Overhead {
+    return nil, errors.New("Invalid vault format: invalid ciphertext")
+  }
+  nonceBytes, err := base64.StdEncoding.DecodeString(encryptedSecrets.Nonce)
+  if err != nil || len(nonceBytes) != 24 {
+    return nil, errors.New("Invalid vault format: invalid nonce")
+  }
+
+  secretKey := secretKey(password, salt, params)
   var nonce [24]byte
   copy(nonce[:], nonceBytes)
   var decryptedSecrets []secret.Secret
@@ -58,7 +77,7 @@ func Decrypt(password []byte, encryptedSecrets Encrypted) ([]secret.Secret, erro
   if decryptedSecretsJSON, ok := secretbox.Open(nil, data, &nonce, &secretKey); !ok {
     return make([]secret.Secret, 0), errors.New("Invalid vault password!")
   } else if err := json.Unmarshal(decryptedSecretsJSON, &decryptedSecrets); err != nil {
-    panic(err)
+    return nil, fmt.Errorf("Invalid vault format: invalid decrypted secrets: %w", err)
   }
 
   return decryptedSecrets, nil

@@ -15,10 +15,12 @@ import (
 func Read(path string, password []byte) ([]secret.Secret, error) {
 	if encryptedSecretsJSON, err := ioutil.ReadFile(path); os.IsNotExist(err) {
 		return make([]secret.Secret, 0), nil
+	} else if err != nil {
+		return nil, err
 	} else {
 		var encryptedSecrets crypto.Encrypted
 		if err := json.Unmarshal(encryptedSecretsJSON, &encryptedSecrets); err != nil {
-			panic(err)
+			return nil, err
 		}
 
 		if secrets, err := crypto.Decrypt(password, encryptedSecrets); err != nil {
