@@ -18,6 +18,18 @@ func Read(path string, password []byte) ([]secret.Secret, error) {
 	} else if err != nil {
 		return nil, err
 	} else {
+		version, err := vaultVersion(encryptedSecretsJSON)
+		if err != nil {
+			return nil, err
+		}
+		if version == 2 {
+			var shared crypto.Shared
+			if err := json.Unmarshal(encryptedSecretsJSON, &shared); err != nil {
+				return nil, err
+			}
+			return crypto.DecryptShared(password, shared)
+		}
+
 		var encryptedSecrets crypto.Encrypted
 		if err := json.Unmarshal(encryptedSecretsJSON, &encryptedSecrets); err != nil {
 			return nil, err
@@ -38,11 +50,11 @@ func Write(path string, password []byte, decryptedSecrets []secret.Secret) {
 		defer fileLock.Unlock()
 	}
 
-	encryptedSecrets := crypto.Encrypt(password, decryptedSecrets)
-
-	if encryptedSecretsJSON, err := json.MarshalIndent(encryptedSecrets, "", "  "); err != nil {
+	encryptedSecretsJSON, err := encryptForStorage(path, password, decryptedSecrets)
+	if err != nil {
 		panic(err)
-	} else if err := ioutil.WriteFile(path, encryptedSecretsJSON, 0600); err != nil {
+	}
+	if err := ioutil.WriteFile(path, encryptedSecretsJSON, 0600); err != nil {
 		panic(err)
 	}
 }

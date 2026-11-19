@@ -50,6 +50,11 @@ func ChangePassword(storagePath string, currentPassword, newPassword, newPasswor
   if !bytes.Equal(newPassword, newPasswordConfirmation) {
     return errors.New("Passwords do not match!")
   }
+  if shared, err := storage.ChangeSharedPassword(storagePath, currentPassword, newPassword); err != nil {
+    return err
+  } else if shared {
+    return nil
+  }
   storage.Write(storagePath, newPassword, secrets)
 
   return nil
