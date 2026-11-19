@@ -330,24 +330,8 @@ func validateShared(shared Shared) error {
 		if err != nil || len(wrapped) != 32+24+32+secretbox.Overhead {
 			return errors.New("Invalid vault format: invalid wrapped vault key")
 		}
-		private := member.PrivateKey
-		if private.Params["Time"] < 1 || private.Params["Time"] > 10 ||
-			private.Params["Memory"] < 8 || private.Params["Memory"] > 256*1024 ||
-			private.Params["Threads"] < 1 || private.Params["Threads"] > 16 ||
-			private.Params["Memory"] < 8*private.Params["Threads"] {
-			return errors.New("Invalid vault format: unsupported Argon2id parameters")
-		}
-		salt, err := base64.StdEncoding.DecodeString(private.Salt)
-		if err != nil || len(salt) != 32 {
-			return errors.New("Invalid vault format: invalid member salt")
-		}
-		nonce, err := base64.StdEncoding.DecodeString(private.Nonce)
-		if err != nil || len(nonce) != 24 {
-			return errors.New("Invalid vault format: invalid member nonce")
-		}
-		ciphertext, err := base64.StdEncoding.DecodeString(private.Data)
-		if err != nil || len(ciphertext) != 32+secretbox.Overhead {
-			return errors.New("Invalid vault format: invalid member private key")
+		if err := validateEncryptedPrivateKey(member.PrivateKey); err != nil {
+			return fmt.Errorf("Invalid vault format: %w", err)
 		}
 	}
 	return nil
