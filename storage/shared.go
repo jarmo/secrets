@@ -21,21 +21,27 @@ func vaultVersion(data []byte) (int, error) {
 	return header.Version, nil
 }
 
-// Ordinary writes preserve the existing vault format; they never migrate v1.
 func encryptForStorage(path string, password []byte, secrets []secret.Secret) ([]byte, error) {
 	existing, err := ioutil.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	if len(existing) == 0 {
-		return json.MarshalIndent(crypto.Encrypt(password, secrets), "", "  ")
+		return encryptNewVault(password, secrets)
 	}
 	version, err := vaultVersion(existing)
 	if err != nil {
 		return nil, err
 	}
 	if version == 0 {
-		return json.MarshalIndent(crypto.Encrypt(password, secrets), "", "  ")
+		var encrypted crypto.Encrypted
+		if err := json.Unmarshal(existing, &encrypted); err != nil {
+			return nil, err
+		}
+		if _, err := crypto.Decrypt(password, encrypted); err != nil {
+			return nil, err
+		}
+		return encryptNewVault(password, secrets)
 	}
 	var shared crypto.Shared
 	if err := json.Unmarshal(existing, &shared); err != nil {
@@ -48,8 +54,36 @@ func encryptForStorage(path string, password []byte, secrets []secret.Secret) ([
 	return json.MarshalIndent(updated, "", "  ")
 }
 
-// ChangeSharedPassword updates the password of a v2 member. It reports false
-// for legacy vaults so that the existing password-change flow can handle them.
+func encryptNewVault(password []byte, secrets []secret.Secret) ([]byte, error) {
+	shared, err := crypto.EncryptShared(password, "owner", secrets)
+	if err != nil {
+		return nil, err
+	}
+	return json.MarshalIndent(shared, "", "  ")
+}
+
+func Initialize(path string, password []byte) error {
+	data, err := encryptNewVault(password, nil)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		os.Remove(path)
+		return err
+	}
+	if err := file.Close(); err != nil {
+		os.Remove(path)
+		return err
+	}
+	return nil
+}
+
+// Existing v1 vaults are converted on password changes; v2 only updates the member key.
 func ChangeSharedPassword(path string, oldPassword, newPassword []byte) (bool, error) {
 	fileLock, err := lock(path)
 	if err != nil {
@@ -66,7 +100,19 @@ func ChangeSharedPassword(path string, oldPassword, newPassword []byte) (bool, e
 		return false, err
 	}
 	if version == 0 {
-		return false, nil
+		var encrypted crypto.Encrypted
+		if err := json.Unmarshal(data, &encrypted); err != nil {
+			return true, err
+		}
+		secrets, err := crypto.Decrypt(oldPassword, encrypted)
+		if err != nil {
+			return true, err
+		}
+		output, err := encryptNewVault(newPassword, secrets)
+		if err != nil {
+			return true, err
+		}
+		return true, ioutil.WriteFile(path, output, 0600)
 	}
 	var shared crypto.Shared
 	if err := json.Unmarshal(data, &shared); err != nil {

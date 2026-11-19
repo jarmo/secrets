@@ -22,12 +22,8 @@ func TestReadDirectoryReturnsError(t *testing.T) {
 	}
 }
 
-func TestReadMissingVaultStillReturnsEmptySecrets(t *testing.T) {
-	secrets, err := Read(filepath.Join(t.TempDir(), "missing.json"), []byte("password"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(secrets) != 0 {
-		t.Fatalf("expected empty secrets, got: %v", secrets)
+func TestReadMissingVaultReturnsError(t *testing.T) {
+	if _, err := Read(filepath.Join(t.TempDir(), "missing.json"), []byte("password")); !os.IsNotExist(err) {
+		t.Fatalf("expected missing vault error, got: %v", err)
 	}
 }

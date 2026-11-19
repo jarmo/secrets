@@ -12,31 +12,117 @@ import (
 	"github.com/jarmo/secrets/secret"
 )
 
-func TestLegacyVaultIsNotAutomaticallyMigrated(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "vault.json")
-	password := []byte("existing-password")
-	Write(path, password, []secret.Secret{secret.New("first", "value")})
-	before, err := ioutil.ReadFile(path)
+func writeLegacyVault(t *testing.T, path string, password []byte, entries []secret.Secret) []byte {
+	t.Helper()
+	legacy, err := json.MarshalIndent(crypto.Encrypt(password, entries), "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := vaultVersion(before); err != nil || v != 0 {
-		t.Fatalf("Expected legacy format: %d, %v", v, err)
+	if err := ioutil.WriteFile(path, legacy, 0600); err != nil {
+		t.Fatal(err)
 	}
+	return legacy
+}
+
+func TestLegacyVaultMigratesOnWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	password := []byte("existing-password")
+	original := []secret.Secret{secret.New("first", "value")}
+	before := writeLegacyVault(t, path, password, original)
 	if _, err := Read(path, password); err != nil {
 		t.Fatal(err)
 	}
-	afterRead, _ := ioutil.ReadFile(path)
-	if !bytes.Equal(before, afterRead) {
-		t.Fatal("A vault read rewrote the legacy format")
+	afterRead, err := ioutil.ReadFile(path)
+	if err != nil || !bytes.Equal(before, afterRead) {
+		t.Fatalf("Reading a legacy vault changed it: %v", err)
 	}
-	Write(path, password, []secret.Secret{secret.New("second", "updated")})
-	afterWrite, _ := ioutil.ReadFile(path)
-	if v, err := vaultVersion(afterWrite); err != nil || v != 0 {
-		t.Fatalf("A vault write unexpectedly migrated to v2: %d, %v", v, err)
+	updated := append(original, secret.New("second", "updated"))
+	Write(path, password, updated)
+	afterWrite, err := ioutil.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if changed, err := ChangeSharedPassword(path, password, []byte("new")); changed || err != nil {
-		t.Fatalf("Legacy vault was unexpectedly treated as v2: %v, %v", changed, err)
+	if version, err := vaultVersion(afterWrite); err != nil || version != 2 {
+		t.Fatalf("Expected v2 after write: %d, %v", version, err)
+	}
+	opened, err := Read(path, password)
+	if err != nil || len(opened) != 2 || opened[0].Id != original[0].Id || opened[1].Value != "updated" {
+		t.Fatalf("Migrated vault lost data: %v, %v", opened, err)
+	}
+}
+
+func TestLegacyFixtureMigratesOnWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	legacy, err := ioutil.ReadFile("storage_test_argon2id_input.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ioutil.WriteFile(path, legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := Read(path, []byte("secret-password"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	Write(path, []byte("secret-password"), entries)
+	data, err := ioutil.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version, err := vaultVersion(data); err != nil || version != 2 {
+		t.Fatalf("Fixture was not converted to v2: %d, %v", version, err)
+	}
+	migrated, err := Read(path, []byte("secret-password"))
+	if err != nil || len(migrated) != len(entries) {
+		t.Fatalf("Migrated fixture could not be read: %v", err)
+	}
+	for i := range entries {
+		if migrated[i] != entries[i] {
+			t.Fatalf("Migrated fixture changed secret %d", i)
+		}
+	}
+}
+
+func TestLegacyWriteRejectsWrongPasswordWithoutChangingFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	before := writeLegacyVault(t, path, []byte("correct"), []secret.Secret{secret.New("first", "value")})
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("Expected rejected write to panic (existing Write API)")
+			}
+		}()
+		Write(path, []byte("incorrect"), nil)
+	}()
+	after, err := ioutil.ReadFile(path)
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatalf("Wrong-password write changed legacy vault: %v", err)
+	}
+}
+
+func TestLegacyPasswordChangeMigratesVault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	before := writeLegacyVault(t, path, []byte("old"), []secret.Secret{secret.New("first", "value")})
+	if changed, err := ChangeSharedPassword(path, []byte("wrong"), []byte("new")); !changed || err == nil {
+		t.Fatalf("Accepted incorrect existing password: %v, %v", changed, err)
+	}
+	unchanged, _ := ioutil.ReadFile(path)
+	if !bytes.Equal(before, unchanged) {
+		t.Fatal("Incorrect password changed legacy vault")
+	}
+	if changed, err := ChangeSharedPassword(path, []byte("old"), []byte("new")); !changed || err != nil {
+		t.Fatalf("Could not change legacy password: %v, %v", changed, err)
+	}
+	data, _ := ioutil.ReadFile(path)
+	if version, err := vaultVersion(data); err != nil || version != 2 {
+		t.Fatalf("Legacy password change did not migrate: %d, %v", version, err)
+	}
+	if _, err := Read(path, []byte("old")); err == nil {
+		t.Fatal("Old password still unlocks migrated vault")
+	}
+	opened, err := Read(path, []byte("new"))
+	if err != nil || len(opened) != 1 || opened[0].Value != "value" {
+		t.Fatalf("Password change lost data: %v, %v", opened, err)
 	}
 }
 
@@ -135,5 +221,46 @@ func TestSharedReadRejectsUnknownFormat(t *testing.T) {
 	}
 	if _, err := Read(path, []byte("password")); err == nil {
 		t.Fatal("Unsupported vault format was not rejected")
+	}
+}
+
+func TestInitializeCreatesEmptySharedVault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	if err := Initialize(path, []byte("password")); err != nil {
+		t.Fatal(err)
+	}
+	contents, err := ioutil.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version, err := vaultVersion(contents); err != nil || version != 2 {
+		t.Fatalf("Expected initialized v2 vault: %d, %v", version, err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatalf("Unexpected initialized vault permissions: %v", err)
+	}
+	entries, err := Read(path, []byte("password"))
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("Cannot unlock empty vault: %v, %v", entries, err)
+	}
+	if _, err := Read(path, []byte("wrong")); err == nil {
+		t.Fatal("Empty vault accepted incorrect password")
+	}
+	if err := Initialize(path, []byte("another")); !os.IsExist(err) {
+		t.Fatalf("Existing vault was not protected from overwrite: %v", err)
+	}
+	after, _ := ioutil.ReadFile(path)
+	if !bytes.Equal(contents, after) {
+		t.Fatal("Initialize overwrote existing vault")
+	}
+}
+
+func TestInitializeRejectsEmptyPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	if err := Initialize(path, nil); err == nil {
+		t.Fatal("Initialize accepted empty password")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("Initialize created a vault without password: %v", err)
 	}
 }

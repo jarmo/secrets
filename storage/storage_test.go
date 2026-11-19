@@ -17,6 +17,8 @@ func TestWrite(t *testing.T) {
     t.Fatal(err)
   }
   vaultPathStr := vaultPath.Name()
+  vaultPath.Close()
+  os.Remove(vaultPathStr)
   defer os.Remove(vaultPathStr)
 
   Write(vaultPathStr, []byte("secret-password"), secrets())
@@ -31,11 +33,10 @@ func TestWrite(t *testing.T) {
     t.Fatal(err)
   }
 
-  var encryptedSecrets crypto.Encrypted
+  var encryptedSecrets crypto.Shared
   err = json.Unmarshal(encryptedSecretsJSON, &encryptedSecrets)
-
-  if err != nil {
-    t.Fatal(err)
+  if err != nil || encryptedSecrets.Version != 2 {
+    t.Fatalf("Expected v2 vault, got version %d: %v", encryptedSecrets.Version, err)
   }
 }
 
@@ -70,14 +71,8 @@ func TestRead_WithInvalidPasswordUsingArgon2idKey(t *testing.T) {
 }
 
 func TestRead_NoVault(t *testing.T) {
-  decryptedSecrets, err := Read("non-existing-file", []byte("secret-password"))
-
-  if err != nil {
-    t.Fatal(err)
-  }
-
-  if len(decryptedSecrets) != 0 {
-    t.Fatal(fmt.Sprintf("Expected to have 0 secrets, but got: %d", len(decryptedSecrets)))
+  if _, err := Read("non-existing-file", []byte("secret-password")); !os.IsNotExist(err) {
+    t.Fatalf("Expected missing vault error, got: %v", err)
   }
 }
 

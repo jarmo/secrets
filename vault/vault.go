@@ -42,22 +42,11 @@ func Edit(secrets []secret.Secret, id uuid.UUID, newName, newValue string) (*sec
 }
 
 func ChangePassword(storagePath string, currentPassword, newPassword, newPasswordConfirmation []byte) error {
-  secrets, err := storage.Read(storagePath, currentPassword)
-  if err != nil {
-    return err
-  }
-
   if !bytes.Equal(newPassword, newPasswordConfirmation) {
     return errors.New("Passwords do not match!")
   }
-  if shared, err := storage.ChangeSharedPassword(storagePath, currentPassword, newPassword); err != nil {
-    return err
-  } else if shared {
-    return nil
-  }
-  storage.Write(storagePath, newPassword, secrets)
-
-  return nil
+  _, err := storage.ChangeSharedPassword(storagePath, currentPassword, newPassword)
+  return err
 }
 
 func findIndexById(secrets []secret.Secret, id uuid.UUID) int {

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/ioutil"
-	"os"
 	"time"
 
 	"github.com/jarmo/secrets/crypto"
@@ -13,9 +12,7 @@ import (
 )
 
 func Read(path string, password []byte) ([]secret.Secret, error) {
-	if encryptedSecretsJSON, err := ioutil.ReadFile(path); os.IsNotExist(err) {
-		return make([]secret.Secret, 0), nil
-	} else if err != nil {
+	if encryptedSecretsJSON, err := ioutil.ReadFile(path); err != nil {
 		return nil, err
 	} else {
 		version, err := vaultVersion(encryptedSecretsJSON)
