@@ -25,6 +25,18 @@ func Get(configurationPath, alias string) (string, error) {
 	}
 }
 
+func Aliases(configurationPath string) ([]string, error) {
+  configs, err := configurations(configurationPath)
+  if err != nil {
+    return nil, err
+  }
+  aliases := make([]string, 0, len(configs))
+  for _, config := range configs {
+    aliases = append(aliases, config.Alias)
+  }
+  return aliases, nil
+}
+
 func Store(configurationPath, vaultPath, vaultAlias string) string {
 	conf, _ := configurations(configurationPath)
 	conf = append(conf, config{Path: vaultPath, Alias: vaultAlias})
