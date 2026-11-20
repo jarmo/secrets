@@ -9,23 +9,23 @@ import (
 	"testing"
 
 	"github.com/jarmo/secrets/crypto"
-	"github.com/jarmo/secrets/member"
+	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/secret"
 )
 
-func TestMemberIdentityWorksAcrossVaultsAndPasswordChanges(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
-	if err := member.Register(directory, "bob", []byte("bob-old")); err != nil {
+func TestUserIdentityWorksAcrossVaultsAndPasswordChanges(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
+	if err := user.Register(directory, "bob", []byte("bob-old")); err != nil {
 		t.Fatal(err)
 	}
-	if err := member.Register(directory, "carol", []byte("carol-password")); err != nil {
+	if err := user.Register(directory, "carol", []byte("carol-password")); err != nil {
 		t.Fatal(err)
 	}
-	bob, bobKey, err := member.Authenticate(directory, "bob", []byte("bob-old"))
+	bob, bobKey, err := user.Authenticate(directory, "bob", []byte("bob-old"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, carolKey, err := member.Authenticate(directory, "carol", []byte("carol-password"))
+	_, carolKey, err := user.Authenticate(directory, "carol", []byte("carol-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,47 +36,47 @@ func TestMemberIdentityWorksAcrossVaultsAndPasswordChanges(t *testing.T) {
 		if err := Initialize(vaultPath, []byte("initial-vault-password")); err != nil {
 			t.Fatal(err)
 		}
-		if err := AssociateMember(vaultPath, []byte("initial-vault-password"), bob.Identity); err != nil {
+		if err := AssociateUser(vaultPath, []byte("initial-vault-password"), bob.Identity); err != nil {
 			t.Fatal(err)
 		}
-		if err := WriteForMember(vaultPath, bobKey, []secret.Secret{secret.New("entry", filepath.Base(vaultPath))}); err != nil {
+		if err := WriteForUser(vaultPath, bobKey, []secret.Secret{secret.New("entry", filepath.Base(vaultPath))}); err != nil {
 			t.Fatal(err)
 		}
-		entries, err := ReadForMember(vaultPath, bobKey)
+		entries, err := ReadForUser(vaultPath, bobKey)
 		if err != nil || len(entries) != 1 || entries[0].Value != filepath.Base(vaultPath) {
-			t.Fatalf("Member cannot access their vault: %v, %v", entries, err)
+			t.Fatalf("User cannot access their vault: %v, %v", entries, err)
 		}
-		if _, err := ReadForMember(vaultPath, carolKey); err == nil {
-			t.Fatal("Unauthorized member accessed a vault")
+		if _, err := ReadForUser(vaultPath, carolKey); err == nil {
+			t.Fatal("Unauthorized user accessed a vault")
 		}
 		if entries, err := Read(vaultPath, []byte("initial-vault-password")); err != nil || len(entries) != 1 {
 			t.Fatalf("Existing password access was broken: %v, %v", entries, err)
 		}
 	}
 
-	if err := member.ChangePassword(directory, "bob", []byte("bob-old"), []byte("bob-new")); err != nil {
+	if err := user.ChangePassword(directory, "bob", []byte("bob-old"), []byte("bob-new")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := member.Authenticate(directory, "bob", []byte("bob-old")); err == nil {
+	if _, _, err := user.Authenticate(directory, "bob", []byte("bob-old")); err == nil {
 		t.Fatal("Old global password still works")
 	}
-	_, newKey, err := member.Authenticate(directory, "bob", []byte("bob-new"))
+	_, newKey, err := user.Authenticate(directory, "bob", []byte("bob-new"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, vaultPath := range []string{production, development} {
-		if entries, err := ReadForMember(vaultPath, newKey); err != nil || len(entries) != 1 {
+		if entries, err := ReadForUser(vaultPath, newKey); err != nil || len(entries) != 1 {
 			t.Fatalf("Password change lost access to %s: %v", vaultPath, err)
 		}
 	}
 }
 
-func TestMemberAssociationDoesNotExposeGlobalIdentityOrRewriteVaultContents(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
-	if err := member.Register(directory, "alice", []byte("alice-password")); err != nil {
+func TestUserAssociationDoesNotExposeGlobalIdentityOrRewriteVaultContents(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
+	if err := user.Register(directory, "alice", []byte("alice-password")); err != nil {
 		t.Fatal(err)
 	}
-	alice, aliceKey, err := member.Authenticate(directory, "alice", []byte("alice-password"))
+	alice, aliceKey, err := user.Authenticate(directory, "alice", []byte("alice-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestMemberAssociationDoesNotExposeGlobalIdentityOrRewriteVaultContents(t *t
 		if err := json.Unmarshal(before, &original); err != nil {
 			t.Fatal(err)
 		}
-		if err := AssociateMember(path, []byte("vault-password"), alice.Identity); err != nil {
+		if err := AssociateUser(path, []byte("vault-password"), alice.Identity); err != nil {
 			t.Fatal(err)
 		}
 		after, err := os.ReadFile(path)
@@ -106,14 +106,14 @@ func TestMemberAssociationDoesNotExposeGlobalIdentityOrRewriteVaultContents(t *t
 		if err := json.Unmarshal(after, &updated); err != nil {
 			t.Fatal(err)
 		}
-		if updated.Data != original.Data || updated.Nonce != original.Nonce || len(updated.Members) != 2 {
+		if updated.Data != original.Data || updated.Nonce != original.Nonce || len(updated.Users) != 2 {
 			t.Fatal("Adding identity changed vault contents or lost legacy access")
 		}
-		names = append(names, updated.Members[1].Name)
-		if _, err := ReadForMember(path, aliceKey); err != nil {
+		names = append(names, updated.Users[1].Name)
+		if _, err := ReadForUser(path, aliceKey); err != nil {
 			t.Fatal(err)
 		}
-		if err := AssociateMember(path, []byte("vault-password"), alice.Identity); err == nil {
+		if err := AssociateUser(path, []byte("vault-password"), alice.Identity); err == nil {
 			t.Fatal("Duplicate vault association was accepted")
 		}
 		stillSame, _ := os.ReadFile(path)
@@ -121,41 +121,41 @@ func TestMemberAssociationDoesNotExposeGlobalIdentityOrRewriteVaultContents(t *t
 			t.Fatal("Duplicate association modified vault")
 		}
 	}
-	if names[0] == names[1] || !strings.HasPrefix(names[0], "member-") {
+	if names[0] == names[1] || !strings.HasPrefix(names[0], "user-") {
 		t.Fatal("Identity identifiers are linkable across vaults")
 	}
 }
 
-func TestAssociateMemberConvertsLegacyVaultAndRejectsInvalidPassword(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
-	if err := member.Register(directory, "bob", []byte("member-password")); err != nil {
+func TestAssociateUserConvertsLegacyVaultAndRejectsInvalidPassword(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
+	if err := user.Register(directory, "bob", []byte("user-password")); err != nil {
 		t.Fatal(err)
 	}
-	bob, bobKey, err := member.Authenticate(directory, "bob", []byte("member-password"))
+	bob, bobKey, err := user.Authenticate(directory, "bob", []byte("user-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	vaultPath := filepath.Join(t.TempDir(), "legacy.json")
 	entries := []secret.Secret{secret.New("api", "token")}
 	before := writeLegacyVault(t, vaultPath, []byte("legacy-password"), entries)
-	if err := AssociateMember(vaultPath, []byte("wrong"), bob.Identity); err == nil {
+	if err := AssociateUser(vaultPath, []byte("wrong"), bob.Identity); err == nil {
 		t.Fatal("Wrong legacy password granted access")
 	}
 	unchanged, _ := os.ReadFile(vaultPath)
 	if !bytes.Equal(before, unchanged) {
 		t.Fatal("Failed association modified the legacy vault")
 	}
-	if _, err := ReadForMember(vaultPath, bobKey); err == nil {
-		t.Fatal("A member accessed a legacy vault before conversion")
+	if _, err := ReadForUser(vaultPath, bobKey); err == nil {
+		t.Fatal("A user accessed a legacy vault before conversion")
 	}
-	if err := AssociateMember(vaultPath, []byte("legacy-password"), bob.Identity); err != nil {
+	if err := AssociateUser(vaultPath, []byte("legacy-password"), bob.Identity); err != nil {
 		t.Fatal(err)
 	}
 	converted, _ := os.ReadFile(vaultPath)
 	if version, err := vaultVersion(converted); err != nil || version != 2 {
 		t.Fatal("Legacy vault was not converted")
 	}
-	opened, err := ReadForMember(vaultPath, bobKey)
+	opened, err := ReadForUser(vaultPath, bobKey)
 	if err != nil || len(opened) != 1 || opened[0] != entries[0] {
 		t.Fatalf("Legacy conversion lost entries: %v, %v", opened, err)
 	}
@@ -164,18 +164,18 @@ func TestAssociateMemberConvertsLegacyVaultAndRejectsInvalidPassword(t *testing.
 	}
 }
 
-func TestUnauthorizedMemberWriteDoesNotModifyVault(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+func TestUnauthorizedUserWriteDoesNotModifyVault(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
 	for _, username := range []string{"alice", "bob"} {
-		if err := member.Register(directory, username, []byte(username+"-password")); err != nil {
+		if err := user.Register(directory, username, []byte(username+"-password")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	alice, aliceKey, err := member.Authenticate(directory, "alice", []byte("alice-password"))
+	alice, aliceKey, err := user.Authenticate(directory, "alice", []byte("alice-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, bobKey, err := member.Authenticate(directory, "bob", []byte("bob-password"))
+	_, bobKey, err := user.Authenticate(directory, "bob", []byte("bob-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,31 +183,31 @@ func TestUnauthorizedMemberWriteDoesNotModifyVault(t *testing.T) {
 	if err := Initialize(vaultPath, []byte("vault-password")); err != nil {
 		t.Fatal(err)
 	}
-	if err := AssociateMember(vaultPath, []byte("vault-password"), alice.Identity); err != nil {
+	if err := AssociateUser(vaultPath, []byte("vault-password"), alice.Identity); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(vaultPath)
-	if err := WriteForMember(vaultPath, bobKey, []secret.Secret{secret.New("bad", "data")}); err == nil {
-		t.Fatal("Unauthorized member wrote to vault")
+	if err := WriteForUser(vaultPath, bobKey, []secret.Secret{secret.New("bad", "data")}); err == nil {
+		t.Fatal("Unauthorized user wrote to vault")
 	}
-	if err := WriteForMember(vaultPath, nil, nil); err == nil {
+	if err := WriteForUser(vaultPath, nil, nil); err == nil {
 		t.Fatal("Nil private key was accepted")
 	}
 	unchanged, _ := os.ReadFile(vaultPath)
 	if !bytes.Equal(before, unchanged) {
-		t.Fatal("Failed member write modified vault")
+		t.Fatal("Failed user write modified vault")
 	}
-	if _, err := ReadForMember(vaultPath, aliceKey); err != nil {
+	if _, err := ReadForUser(vaultPath, aliceKey); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestMalformedIdentityMembershipIsRejected(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
-	if err := member.Register(directory, "bob", []byte("bob-password")); err != nil {
+func TestMalformedIdentityUserAccessIsRejected(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
+	if err := user.Register(directory, "bob", []byte("bob-password")); err != nil {
 		t.Fatal(err)
 	}
-	bob, bobKey, err := member.Authenticate(directory, "bob", []byte("bob-password"))
+	bob, bobKey, err := user.Authenticate(directory, "bob", []byte("bob-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestMalformedIdentityMembershipIsRejected(t *testing.T) {
 	if err := Initialize(vaultPath, []byte("vault-password")); err != nil {
 		t.Fatal(err)
 	}
-	if err := AssociateMember(vaultPath, []byte("vault-password"), bob.Identity); err != nil {
+	if err := AssociateUser(vaultPath, []byte("vault-password"), bob.Identity); err != nil {
 		t.Fatal(err)
 	}
 	original, err := os.ReadFile(vaultPath)
@@ -227,9 +227,9 @@ func TestMalformedIdentityMembershipIsRejected(t *testing.T) {
 		name   string
 		modify func(*crypto.Shared)
 	}{
-		{"invalid member key", func(s *crypto.Shared) { s.Members[1].VaultKey = "invalid" }},
-		{"invalid identifier", func(s *crypto.Shared) { s.Members[1].Name = "member-broken" }},
-		{"private key in global record", func(s *crypto.Shared) { s.Members[1].PrivateKey = s.Members[0].PrivateKey }},
+		{"invalid user key", func(s *crypto.Shared) { s.Users[1].VaultKey = "invalid" }},
+		{"invalid identifier", func(s *crypto.Shared) { s.Users[1].Name = "user-broken" }},
+		{"private key in global record", func(s *crypto.Shared) { s.Users[1].PrivateKey = s.Users[0].PrivateKey }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var shared crypto.Shared
@@ -241,11 +241,11 @@ func TestMalformedIdentityMembershipIsRejected(t *testing.T) {
 			if err := os.WriteFile(vaultPath, corrupted, 0600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := ReadForMember(vaultPath, bobKey); err == nil {
-				t.Fatal("Malformed member record unlocked the vault")
+			if _, err := ReadForUser(vaultPath, bobKey); err == nil {
+				t.Fatal("Malformed user record unlocked the vault")
 			}
-			if err := AssociateMember(vaultPath, []byte("vault-password"), bob.Identity); err == nil {
-				t.Fatal("Malformed member record was accepted")
+			if err := AssociateUser(vaultPath, []byte("vault-password"), bob.Identity); err == nil {
+				t.Fatal("Malformed user record was accepted")
 			}
 			after, _ := os.ReadFile(vaultPath)
 			if !bytes.Equal(after, corrupted) {

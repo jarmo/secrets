@@ -31,7 +31,7 @@ func EncryptSharedForIdentity(identity Identity, secrets []secret.Secret) (Share
 	if err != nil {
 		return Shared{}, err
 	}
-	return Shared{Version: 2, Data: data, Nonce: nonce, Members: []SharedMember{{Name: identityMemberName(vaultKey, publicKey), VaultKey: wrapped}}}, nil
+	return Shared{Version: 2, Data: data, Nonce: nonce, Users: []SharedUser{{Name: identityUserName(vaultKey, publicKey), VaultKey: wrapped}}}, nil
 }
 
 func AssociateIdentityRetiringPasswords(password []byte, shared Shared, identity Identity, identities []NamedIdentity) (Shared, error) {
@@ -43,7 +43,7 @@ func AssociateIdentityRetiringPasswords(password []byte, shared Shared, identity
 	return associateIdentityRetiringPasswords(&vaultKey, shared, identity, identities)
 }
 
-func AssociateIdentityForMemberRetiringPasswords(privateKey *ecdh.PrivateKey, shared Shared, identity Identity, identities []NamedIdentity) (Shared, error) {
+func AssociateIdentityForUserRetiringPasswords(privateKey *ecdh.PrivateKey, shared Shared, identity Identity, identities []NamedIdentity) (Shared, error) {
 	vaultKey, err := unlockIdentity(privateKey, shared)
 	if err != nil {
 		return Shared{}, err
@@ -57,8 +57,8 @@ func associateIdentityRetiringPasswords(vaultKey *[32]byte, shared Shared, ident
 		return Shared{}, err
 	}
 	hasPasswordRecipient := false
-	for _, recipient := range shared.Members {
-		if !isIdentityMember(recipient) {
+	for _, recipient := range shared.Users {
+		if !isIdentityUser(recipient) {
 			hasPasswordRecipient = true
 			break
 		}
@@ -71,19 +71,19 @@ func associateIdentityRetiringPasswords(vaultKey *[32]byte, shared Shared, ident
 	if err != nil {
 		return Shared{}, err
 	}
-	memberName := identityMemberName(vaultKey, publicKey)
-	alreadyMember := false
-	for _, recipient := range shared.Members {
-		if recipient.Name == memberName {
-			alreadyMember = true
+	userName := identityUserName(vaultKey, publicKey)
+	alreadyUser := false
+	for _, recipient := range shared.Users {
+		if recipient.Name == userName {
+			alreadyUser = true
 			break
 		}
 	}
-	if alreadyMember && !hasPasswordRecipient {
-		return Shared{}, errors.New("Member already has access to the vault")
+	if alreadyUser && !hasPasswordRecipient {
+		return Shared{}, errors.New("User already has access to the vault")
 	}
 	updated := shared
-	if !alreadyMember {
+	if !alreadyUser {
 		updated, err = addIdentity(shared, vaultKey, identity)
 		if err != nil {
 			return Shared{}, err
@@ -98,7 +98,7 @@ func associateIdentityRetiringPasswords(vaultKey *[32]byte, shared Shared, ident
 	}
 	remaining := make([]vaultRecipient, 0, len(recipients))
 	for _, recipient := range recipients {
-		if isIdentityMember(recipient.member) {
+		if isIdentityUser(recipient.user) {
 			remaining = append(remaining, recipient)
 		}
 	}

@@ -8,22 +8,22 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jarmo/secrets/member"
+	"github.com/jarmo/secrets/user"
 )
 
-func DestroyMember(vaultPaths []string, membersDirectory, username string, actingKey *ecdh.PrivateKey) error {
+func DestroyUser(vaultPaths []string, usersDirectory, username string, actingKey *ecdh.PrivateKey) error {
 	if len(vaultPaths) == 0 {
-		return errors.New("No configured vaults to verify membership against")
+		return errors.New("No configured vaults to verify user access against")
 	}
 	if actingKey == nil {
-		return errors.New("Member authentication is required")
+		return errors.New("User authentication is required")
 	}
-	record, err := member.Load(membersDirectory, username)
+	record, err := user.Load(usersDirectory, username)
 	if err != nil {
 		return err
 	}
 	if record.Identity.PublicKey == base64.StdEncoding.EncodeToString(actingKey.PublicKey().Bytes()) {
-		return errors.New("A member cannot destroy their own account")
+		return errors.New("A user cannot destroy their own account")
 	}
 
 	var affectedVaults []string
@@ -51,34 +51,34 @@ func DestroyMember(vaultPaths []string, membersDirectory, username string, actin
 		if version == 0 {
 			continue
 		}
-		members, err := ListMembersForMember(absolutePath, membersDirectory, actingKey)
+		users, err := ListUsersForUser(absolutePath, usersDirectory, actingKey)
 		if err != nil {
 			return fmt.Errorf("Cannot inspect vault %s: %w", absolutePath, err)
 		}
 		found := false
-		remainingMembers := 0
-		for _, vaultMember := range members {
-			if vaultMember.PasswordBased {
+		remainingUsers := 0
+		for _, vaultUser := range users {
+			if vaultUser.PasswordBased {
 				continue
 			}
-			if vaultMember.Name == username {
+			if vaultUser.Name == username {
 				found = true
 			} else {
-				remainingMembers++
+				remainingUsers++
 			}
 		}
 		if found {
-			if remainingMembers == 0 {
-				return fmt.Errorf("Cannot destroy the last member of vault %s", absolutePath)
+			if remainingUsers == 0 {
+				return fmt.Errorf("Cannot destroy the last user of vault %s", absolutePath)
 			}
 			affectedVaults = append(affectedVaults, absolutePath)
 		}
 	}
 
 	for _, vaultPath := range affectedVaults {
-		if err := RemoveMemberForMember(vaultPath, membersDirectory, username, actingKey); err != nil {
-			return fmt.Errorf("Cannot remove member from vault %s: %w", vaultPath, err)
+		if err := RemoveUserForUser(vaultPath, usersDirectory, username, actingKey); err != nil {
+			return fmt.Errorf("Cannot remove user from vault %s: %w", vaultPath, err)
 		}
 	}
-	return member.Destroy(membersDirectory, username)
+	return user.Destroy(usersDirectory, username)
 }

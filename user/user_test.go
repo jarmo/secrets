@@ -1,4 +1,4 @@
-package member
+package user
 
 import (
 	"bytes"
@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func TestMemberRegistrationAndAuthentication(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+func TestUserRegistrationAndAuthentication(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
 	if err := Register(directory, "bob", []byte("bob-password")); err != nil {
 		t.Fatal(err)
 	}
@@ -26,10 +26,10 @@ func TestMemberRegistrationAndAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bob.Username != "bob" || alice.Username != "alice" || bytes.Equal(bobKey.Bytes(), aliceKey.Bytes()) {
-		t.Fatal("Members must have independent identities")
+		t.Fatal("Users must have independent identities")
 	}
 	if _, _, err := Authenticate(directory, "bob", []byte("alice-password")); err == nil {
-		t.Fatal("Another member's password unlocked Bob's identity")
+		t.Fatal("Another user's password unlocked Bob's identity")
 	}
 	if _, _, err := Authenticate(directory, "bob", []byte("wrong")); err == nil {
 		t.Fatal("Incorrect password unlocked the identity")
@@ -45,20 +45,20 @@ func TestMemberRegistrationAndAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bytes.Contains(file, []byte("bob-password")) || bytes.Contains(file, bobKey.Bytes()) {
-		t.Fatal("Member file contains unencrypted credentials")
+		t.Fatal("User file contains unencrypted credentials")
 	}
 	info, err := os.Stat(filepath.Join(directory, "bob.json"))
 	if err != nil || info.Mode().Perm() != 0600 {
-		t.Fatalf("Member file is not private: %v, %v", info, err)
+		t.Fatalf("User file is not private: %v, %v", info, err)
 	}
 	info, err = os.Stat(directory)
 	if err != nil || info.Mode().Perm() != 0700 {
-		t.Fatalf("Member directory is not private: %v, %v", info, err)
+		t.Fatalf("User directory is not private: %v, %v", info, err)
 	}
 }
 
-func TestMemberPasswordChangePreservesIdentity(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+func TestUserPasswordChangePreservesIdentity(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
 	if err := Register(directory, "bob", []byte("old-password")); err != nil {
 		t.Fatal(err)
 	}
@@ -88,15 +88,15 @@ func TestMemberPasswordChangePreservesIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	if before.Identity.PublicKey != after.Identity.PublicKey || !bytes.Equal(beforeKey.Bytes(), afterKey.Bytes()) {
-		t.Fatal("Changing a password changed the member's key")
+		t.Fatal("Changing a password changed the user's key")
 	}
 	if before.Identity.PrivateKey.Data == after.Identity.PrivateKey.Data {
 		t.Fatal("Changing a password reused the encrypted private key")
 	}
 }
 
-func TestMemberRejectsInvalidInput(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+func TestUserRejectsInvalidInput(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
 	for _, username := range []string{"", ".", "..", "../alice", "Alice", "alice/bob", "bob ", "a@b", "a" + string(bytes.Repeat([]byte("a"), 64))} {
 		if err := Register(directory, username, []byte("password")); err == nil {
 			t.Fatalf("Accepted invalid username %q", username)
@@ -125,12 +125,12 @@ func TestMemberRejectsInvalidInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := Load(directory, "bob"); err == nil {
-		t.Fatal("Member directory with public access was accepted")
+		t.Fatal("User directory with public access was accepted")
 	}
 }
 
-func TestMemberRejectsUnsafeStoredFiles(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+func TestUserRejectsUnsafeStoredFiles(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
 	if err := Register(directory, "bob", []byte("password")); err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +158,6 @@ func TestMemberRejectsUnsafeStoredFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := Load(directory, "bob"); err == nil {
-		t.Fatal("A symlinked member record was accepted")
+		t.Fatal("A symlinked user record was accepted")
 	}
 }

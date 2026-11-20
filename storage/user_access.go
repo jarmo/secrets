@@ -8,34 +8,34 @@ import (
 	"strings"
 
 	"github.com/jarmo/secrets/crypto"
-	"github.com/jarmo/secrets/member"
+	"github.com/jarmo/secrets/user"
 )
 
-func ListMembers(vaultPath, membersDirectory string, password []byte) ([]crypto.VaultMember, error) {
-	shared, err := loadMemberVault(vaultPath)
+func ListUsers(vaultPath, usersDirectory string, password []byte) ([]crypto.VaultUser, error) {
+	shared, err := loadUserVault(vaultPath)
 	if err != nil {
 		return nil, err
 	}
-	identities, err := loadNamedIdentities(membersDirectory)
+	identities, err := loadNamedIdentities(usersDirectory)
 	if err != nil {
 		return nil, err
 	}
-	return crypto.ListSharedMembers(password, shared, identities)
+	return crypto.ListSharedUsers(password, shared, identities)
 }
 
-func ListMembersForMember(vaultPath, membersDirectory string, privateKey *ecdh.PrivateKey) ([]crypto.VaultMember, error) {
-	shared, err := loadMemberVault(vaultPath)
+func ListUsersForUser(vaultPath, usersDirectory string, privateKey *ecdh.PrivateKey) ([]crypto.VaultUser, error) {
+	shared, err := loadUserVault(vaultPath)
 	if err != nil {
 		return nil, err
 	}
-	identities, err := loadNamedIdentities(membersDirectory)
+	identities, err := loadNamedIdentities(usersDirectory)
 	if err != nil {
 		return nil, err
 	}
-	return crypto.ListSharedMembersForMember(privateKey, shared, identities)
+	return crypto.ListSharedUsersForUser(privateKey, shared, identities)
 }
 
-func RemoveMember(vaultPath, membersDirectory, username string, password []byte) error {
+func RemoveUser(vaultPath, usersDirectory, username string, password []byte) error {
 	if err := requireVault(vaultPath); err != nil {
 		return err
 	}
@@ -45,11 +45,11 @@ func RemoveMember(vaultPath, membersDirectory, username string, password []byte)
 	}
 	defer fileLock.Unlock()
 
-	shared, err := loadMemberVault(vaultPath)
+	shared, err := loadUserVault(vaultPath)
 	if err != nil {
 		return err
 	}
-	identities, err := loadNamedIdentities(membersDirectory)
+	identities, err := loadNamedIdentities(usersDirectory)
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,7 @@ func RemoveMember(vaultPath, membersDirectory, username string, password []byte)
 	return saveRotatedVault(vaultPath, updated)
 }
 
-func RemoveMemberForMember(vaultPath, membersDirectory, username string, privateKey *ecdh.PrivateKey) error {
+func RemoveUserForUser(vaultPath, usersDirectory, username string, privateKey *ecdh.PrivateKey) error {
 	if err := requireVault(vaultPath); err != nil {
 		return err
 	}
@@ -70,22 +70,22 @@ func RemoveMemberForMember(vaultPath, membersDirectory, username string, private
 	}
 	defer fileLock.Unlock()
 
-	shared, err := loadMemberVault(vaultPath)
+	shared, err := loadUserVault(vaultPath)
 	if err != nil {
 		return err
 	}
-	identities, err := loadNamedIdentities(membersDirectory)
+	identities, err := loadNamedIdentities(usersDirectory)
 	if err != nil {
 		return err
 	}
-	updated, err := crypto.RemoveSharedIdentityForMember(privateKey, shared, username, identities)
+	updated, err := crypto.RemoveSharedIdentityForUser(privateKey, shared, username, identities)
 	if err != nil {
 		return err
 	}
 	return saveRotatedVault(vaultPath, updated)
 }
 
-func RemoveVaultPasswordForMember(vaultPath, membersDirectory string, privateKey *ecdh.PrivateKey) error {
+func RemoveVaultPasswordForUser(vaultPath, usersDirectory string, privateKey *ecdh.PrivateKey) error {
 	if err := requireVault(vaultPath); err != nil {
 		return err
 	}
@@ -95,15 +95,15 @@ func RemoveVaultPasswordForMember(vaultPath, membersDirectory string, privateKey
 	}
 	defer fileLock.Unlock()
 
-	shared, err := loadMemberVault(vaultPath)
+	shared, err := loadUserVault(vaultPath)
 	if err != nil {
 		return err
 	}
-	identities, err := loadNamedIdentities(membersDirectory)
+	identities, err := loadNamedIdentities(usersDirectory)
 	if err != nil {
 		return err
 	}
-	updated, err := crypto.RemoveSharedPasswordsForMember(privateKey, shared, identities)
+	updated, err := crypto.RemoveSharedPasswordsForUser(privateKey, shared, identities)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func loadNamedIdentities(directory string) ([]crypto.NamedIdentity, error) {
 			continue
 		}
 		username := strings.TrimSuffix(entry.Name(), ".json")
-		record, err := member.Load(directory, username)
+		record, err := user.Load(directory, username)
 		if err != nil {
 			return nil, err
 		}

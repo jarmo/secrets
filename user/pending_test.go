@@ -1,4 +1,4 @@
-package member
+package user
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 )
 
 func TestCreatePendingAndActivate(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+	directory := filepath.Join(t.TempDir(), "users")
 	code, expiresAt, err := CreatePending(directory, "bob")
 	if err != nil {
 		t.Fatal(err)
@@ -24,15 +24,15 @@ func TestCreatePendingAndActivate(t *testing.T) {
 		t.Fatal("Setup code does not have sufficient entropy")
 	}
 	if _, err := Load(directory, "bob"); !os.IsNotExist(err) {
-		t.Fatalf("Pending account already has a member identity: %v", err)
+		t.Fatalf("Pending account already has a user identity: %v", err)
 	}
-	pendingPath := pendingMemberPath(directory, "bob")
+	pendingPath := pendingUserPath(directory, "bob")
 	fileData, err := os.ReadFile(pendingPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(fileData, []byte(code)) || bytes.Contains(fileData, []byte("PrivateKey")) {
-		t.Fatal("Setup record contains secret code or member keys")
+		t.Fatal("Setup record contains secret code or user keys")
 	}
 	info, err := os.Stat(pendingPath)
 	if err != nil || info.Mode().Perm() != 0600 {
@@ -56,7 +56,7 @@ func TestCreatePendingAndActivate(t *testing.T) {
 }
 
 func TestPendingCannotBeClaimedWithoutCode(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+	directory := filepath.Join(t.TempDir(), "users")
 	code, _, err := CreatePending(directory, "bob")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestPendingCannotBeClaimedWithoutCode(t *testing.T) {
 		}
 	}
 	if err := Activate(directory, "bob", code, nil); err == nil {
-		t.Fatal("Accepted empty member password")
+		t.Fatal("Accepted empty user password")
 	}
 	if _, err := Load(directory, "bob"); !os.IsNotExist(err) {
 		t.Fatalf("Incorrect attempt created account: %v", err)
@@ -88,7 +88,7 @@ func TestPendingCannotBeClaimedWithoutCode(t *testing.T) {
 }
 
 func TestExpiredSetupCodeCanBeReissued(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+	directory := filepath.Join(t.TempDir(), "users")
 	oldCode, _, err := CreatePending(directory, "bob")
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestExpiredSetupCodeCanBeReissued(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(pendingMemberPath(directory, "bob"), data, 0600); err != nil {
+	if err := os.WriteFile(pendingUserPath(directory, "bob"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := Activate(directory, "bob", oldCode, []byte("password")); err == nil {
@@ -124,7 +124,7 @@ func TestExpiredSetupCodeCanBeReissued(t *testing.T) {
 }
 
 func TestPendingRejectsUnsafeInput(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "members")
+	directory := filepath.Join(t.TempDir(), "users")
 	for _, username := range []string{"", "../bob", "Bob", "a/b", "."} {
 		if _, _, err := CreatePending(directory, username); err == nil {
 			t.Fatalf("Accepted invalid username: %q", username)
@@ -134,7 +134,7 @@ func TestPendingRejectsUnsafeInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pendingPath := pendingMemberPath(directory, "bob")
+	pendingPath := pendingUserPath(directory, "bob")
 	if err := os.Chmod(pendingPath, 0644); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package member
+package user
 
 import (
 	"crypto/ecdh"
@@ -10,78 +10,78 @@ import (
 	"path/filepath"
 )
 
-const maxMemberFileSize = 16 * 1024
+const maxUserFileSize = 16 * 1024
 
 func Register(directory, username string, password []byte) error {
-	member, err := New(username, password)
+	user, err := New(username, password)
 	if err != nil {
 		return err
 	}
 	if err := ensurePrivateDirectory(directory); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(member, "", "  ")
+	data, err := json.MarshalIndent(user, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeExclusiveFile(memberPath(directory, username), data)
+	return writeExclusiveFile(userPath(directory, username), data)
 }
 
-func Load(directory, username string) (Member, error) {
+func Load(directory, username string) (User, error) {
 	if !validUsername.MatchString(username) {
-		return Member{}, errors.New("Invalid member username")
+		return User{}, errors.New("Invalid user username")
 	}
 	if err := checkPrivateDirectory(directory); err != nil {
-		return Member{}, err
+		return User{}, err
 	}
-	path := memberPath(directory, username)
+	path := userPath(directory, username)
 	info, err := os.Lstat(path)
 	if err != nil {
-		return Member{}, err
+		return User{}, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxMemberFileSize {
-		return Member{}, errors.New("Invalid member file")
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxUserFileSize {
+		return User{}, errors.New("Invalid user file")
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return Member{}, err
+		return User{}, err
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxMemberFileSize+1))
+	data, err := io.ReadAll(io.LimitReader(file, maxUserFileSize+1))
 	if err != nil {
-		return Member{}, err
+		return User{}, err
 	}
-	if len(data) > maxMemberFileSize {
-		return Member{}, errors.New("Invalid member file")
+	if len(data) > maxUserFileSize {
+		return User{}, errors.New("Invalid user file")
 	}
-	var member Member
-	if err := json.Unmarshal(data, &member); err != nil {
-		return Member{}, err
+	var user User
+	if err := json.Unmarshal(data, &user); err != nil {
+		return User{}, err
 	}
-	if member.Username != username {
-		return Member{}, errors.New("Member username does not match its file")
+	if user.Username != username {
+		return User{}, errors.New("User username does not match its file")
 	}
-	return member, member.Validate()
+	return user, user.Validate()
 }
 
-func Authenticate(directory, username string, password []byte) (Member, *ecdh.PrivateKey, error) {
-	member, err := Load(directory, username)
+func Authenticate(directory, username string, password []byte) (User, *ecdh.PrivateKey, error) {
+	user, err := Load(directory, username)
 	if err != nil {
-		return Member{}, nil, err
+		return User{}, nil, err
 	}
-	privateKey, err := member.Unlock(password)
+	privateKey, err := user.Unlock(password)
 	if err != nil {
-		return Member{}, nil, err
+		return User{}, nil, err
 	}
-	return member, privateKey, nil
+	return user, privateKey, nil
 }
 
 func ChangePassword(directory, username string, currentPassword, newPassword []byte) error {
-	member, err := Load(directory, username)
+	user, err := Load(directory, username)
 	if err != nil {
 		return err
 	}
-	updated, err := member.ChangePassword(currentPassword, newPassword)
+	updated, err := user.ChangePassword(currentPassword, newPassword)
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func ChangePassword(directory, username string, currentPassword, newPassword []b
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(directory, ".member-*")
+	file, err := os.CreateTemp(directory, ".user-*")
 	if err != nil {
 		return err
 	}
@@ -109,10 +109,10 @@ func ChangePassword(directory, username string, currentPassword, newPassword []b
 	if err := file.Close(); err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), memberPath(directory, username))
+	return os.Rename(file.Name(), userPath(directory, username))
 }
 
-func memberPath(directory, username string) string {
+func userPath(directory, username string) string {
 	return filepath.Join(directory, username+".json")
 }
 
@@ -129,7 +129,7 @@ func checkPrivateDirectory(directory string) error {
 		return err
 	}
 	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-		return fmt.Errorf("Member directory must be private: %s", directory)
+		return fmt.Errorf("User directory must be private: %s", directory)
 	}
 	return nil
 }
@@ -160,5 +160,5 @@ func Destroy(directory, username string) error {
 	if _, err := Load(directory, username); err != nil {
 		return err
 	}
-	return os.Remove(memberPath(directory, username))
+	return os.Remove(userPath(directory, username))
 }

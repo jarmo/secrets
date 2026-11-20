@@ -87,7 +87,7 @@ func initializeVaultFile(path string, data []byte) error {
 	return nil
 }
 
-// Existing v1 vaults are converted on password changes; v2 only updates the member key.
+// Existing v1 vaults are converted on password changes; v2 only updates the user key.
 func ChangeSharedPassword(path string, oldPassword, newPassword []byte) (bool, error) {
 	fileLock, err := lock(path)
 	if err != nil {

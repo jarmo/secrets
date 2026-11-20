@@ -8,7 +8,7 @@ import (
 	"github.com/jarmo/secrets/crypto"
 )
 
-func InitializeForMember(path string, identity crypto.Identity) error {
+func InitializeForUser(path string, identity crypto.Identity) error {
 	shared, err := crypto.EncryptSharedForIdentity(identity, nil)
 	if err != nil {
 		return err
@@ -20,7 +20,7 @@ func InitializeForMember(path string, identity crypto.Identity) error {
 	return initializeVaultFile(path, data)
 }
 
-func AssociateMemberRetiringPasswords(path, directory string, password []byte, identity crypto.Identity) error {
+func AssociateUserRetiringPasswords(path, directory string, password []byte, identity crypto.Identity) error {
 	if err := requireVault(path); err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func AssociateMemberRetiringPasswords(path, directory string, password []byte, i
 	return saveRotatedVault(path, updated)
 }
 
-func AssociateMemberForMemberRetiringPasswords(path, directory string, privateKey *ecdh.PrivateKey, identity crypto.Identity) error {
+func AssociateUserForUserRetiringPasswords(path, directory string, privateKey *ecdh.PrivateKey, identity crypto.Identity) error {
 	if err := requireVault(path); err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func AssociateMemberForMemberRetiringPasswords(path, directory string, privateKe
 	}
 	defer fileLock.Unlock()
 
-	shared, err := loadMemberVault(path)
+	shared, err := loadUserVault(path)
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func AssociateMemberForMemberRetiringPasswords(path, directory string, privateKe
 	if err != nil {
 		return err
 	}
-	updated, err := crypto.AssociateIdentityForMemberRetiringPasswords(privateKey, shared, identity, identities)
+	updated, err := crypto.AssociateIdentityForUserRetiringPasswords(privateKey, shared, identity, identities)
 	if err != nil {
 		return err
 	}

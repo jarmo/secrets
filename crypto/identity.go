@@ -18,7 +18,7 @@ type Identity struct {
 
 func NewIdentity(password []byte) (Identity, error) {
 	if len(password) == 0 {
-		return Identity{}, errors.New("A member password is required")
+		return Identity{}, errors.New("A user password is required")
 	}
 	privateKey, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
@@ -39,13 +39,13 @@ func NewIdentity(password []byte) (Identity, error) {
 func ValidateIdentity(identity Identity) error {
 	publicKey, err := base64.StdEncoding.DecodeString(identity.PublicKey)
 	if err != nil || len(publicKey) != 32 {
-		return errors.New("Invalid member identity: invalid public key")
+		return errors.New("Invalid user identity: invalid public key")
 	}
 	if _, err := ecdh.X25519().NewPublicKey(publicKey); err != nil {
-		return errors.New("Invalid member identity: invalid public key")
+		return errors.New("Invalid user identity: invalid public key")
 	}
 	if err := validateEncryptedPrivateKey(identity.PrivateKey); err != nil {
-		return fmt.Errorf("Invalid member identity: %w", err)
+		return fmt.Errorf("Invalid user identity: %w", err)
 	}
 	return nil
 }
@@ -56,18 +56,18 @@ func UnlockIdentity(password []byte, identity Identity) (*ecdh.PrivateKey, error
 	}
 	privateKey, ok := decryptSharedPrivateKey(password, identity.PrivateKey)
 	if !ok {
-		return nil, errors.New("Invalid member credentials")
+		return nil, errors.New("Invalid user credentials")
 	}
 	publicKey, _ := base64.StdEncoding.DecodeString(identity.PublicKey)
 	if !hmac.Equal(privateKey.PublicKey().Bytes(), publicKey) {
-		return nil, errors.New("Invalid member identity: public key does not match private key")
+		return nil, errors.New("Invalid user identity: public key does not match private key")
 	}
 	return privateKey, nil
 }
 
 func ChangeIdentityPassword(currentPassword, newPassword []byte, identity Identity) (Identity, error) {
 	if len(newPassword) == 0 {
-		return Identity{}, errors.New("A member password is required")
+		return Identity{}, errors.New("A user password is required")
 	}
 	privateKey, err := UnlockIdentity(currentPassword, identity)
 	if err != nil {
@@ -92,15 +92,15 @@ func validateEncryptedPrivateKey(private Encrypted) error {
 	}
 	salt, err := base64.StdEncoding.DecodeString(private.Salt)
 	if err != nil || len(salt) != 32 {
-		return errors.New("invalid member salt")
+		return errors.New("invalid user salt")
 	}
 	nonce, err := base64.StdEncoding.DecodeString(private.Nonce)
 	if err != nil || len(nonce) != 24 {
-		return errors.New("invalid member nonce")
+		return errors.New("invalid user nonce")
 	}
 	ciphertext, err := base64.StdEncoding.DecodeString(private.Data)
 	if err != nil || len(ciphertext) != 32+secretbox.Overhead {
-		return errors.New("invalid member private key")
+		return errors.New("invalid user private key")
 	}
 	return nil
 }

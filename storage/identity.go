@@ -10,7 +10,7 @@ import (
 	"github.com/jarmo/secrets/secret"
 )
 
-func AssociateMember(path string, password []byte, identity crypto.Identity) error {
+func AssociateUser(path string, password []byte, identity crypto.Identity) error {
 	if err := requireVault(path); err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func AssociateMember(path string, password []byte, identity crypto.Identity) err
 	return saveVault(path, updated)
 }
 
-func AssociateMemberForMember(path string, privateKey *ecdh.PrivateKey, identity crypto.Identity) error {
+func AssociateUserForUser(path string, privateKey *ecdh.PrivateKey, identity crypto.Identity) error {
 	if err := requireVault(path); err != nil {
 		return err
 	}
@@ -62,26 +62,26 @@ func AssociateMemberForMember(path string, privateKey *ecdh.PrivateKey, identity
 	}
 	defer fileLock.Unlock()
 
-	shared, err := loadMemberVault(path)
+	shared, err := loadUserVault(path)
 	if err != nil {
 		return err
 	}
-	updated, err := crypto.AssociateIdentityForMember(privateKey, shared, identity)
+	updated, err := crypto.AssociateIdentityForUser(privateKey, shared, identity)
 	if err != nil {
 		return err
 	}
 	return saveVault(path, updated)
 }
 
-func ReadForMember(path string, privateKey *ecdh.PrivateKey) ([]secret.Secret, error) {
-	shared, err := loadMemberVault(path)
+func ReadForUser(path string, privateKey *ecdh.PrivateKey) ([]secret.Secret, error) {
+	shared, err := loadUserVault(path)
 	if err != nil {
 		return nil, err
 	}
-	return crypto.DecryptSharedForMember(privateKey, shared)
+	return crypto.DecryptSharedForUser(privateKey, shared)
 }
 
-func WriteForMember(path string, privateKey *ecdh.PrivateKey, secrets []secret.Secret) error {
+func WriteForUser(path string, privateKey *ecdh.PrivateKey, secrets []secret.Secret) error {
 	if err := requireVault(path); err != nil {
 		return err
 	}
@@ -91,18 +91,18 @@ func WriteForMember(path string, privateKey *ecdh.PrivateKey, secrets []secret.S
 	}
 	defer fileLock.Unlock()
 
-	shared, err := loadMemberVault(path)
+	shared, err := loadUserVault(path)
 	if err != nil {
 		return err
 	}
-	updated, err := crypto.ReencryptSharedForMember(privateKey, shared, secrets)
+	updated, err := crypto.ReencryptSharedForUser(privateKey, shared, secrets)
 	if err != nil {
 		return err
 	}
 	return saveVault(path, updated)
 }
 
-func loadMemberVault(path string) (crypto.Shared, error) {
+func loadUserVault(path string) (crypto.Shared, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return crypto.Shared{}, err
@@ -112,7 +112,7 @@ func loadMemberVault(path string) (crypto.Shared, error) {
 		return crypto.Shared{}, err
 	}
 	if version != 2 {
-		return crypto.Shared{}, errors.New("Vault must be converted before member access")
+		return crypto.Shared{}, errors.New("Vault must be converted before user access")
 	}
 	var shared crypto.Shared
 	if err := json.Unmarshal(data, &shared); err != nil {

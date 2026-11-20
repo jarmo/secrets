@@ -158,8 +158,8 @@ func TestSharedVaultReadWriteAndPasswordChange(t *testing.T) {
 	if err := json.Unmarshal(contents, &updated); err != nil {
 		t.Fatal(err)
 	}
-	if updated.Version != 2 || updated.Members[0].VaultKey != shared.Members[0].VaultKey {
-		t.Fatal("Vault write did not preserve v2 format and membership")
+	if updated.Version != 2 || updated.Users[0].VaultKey != shared.Users[0].VaultKey {
+		t.Fatal("Vault write did not preserve v2 format and user access")
 	}
 	if stat, err := os.Stat(path); err != nil || stat.Mode().Perm() != 0600 {
 		t.Fatalf("Unexpected vault permissions: %v", err)
@@ -172,18 +172,18 @@ func TestSharedVaultReadWriteAndPasswordChange(t *testing.T) {
 		t.Fatalf("Accepted invalid old password: %v, %v", changed, err)
 	}
 	if changed, err := ChangeSharedPassword(path, password, []byte("new-password")); !changed || err != nil {
-		t.Fatalf("Could not change v2 member password: %v, %v", changed, err)
+		t.Fatalf("Could not change v2 user password: %v, %v", changed, err)
 	}
 	if _, err := Read(path, password); err == nil {
 		t.Fatal("Old password still works")
 	}
 	if opened, err := Read(path, []byte("new-password")); err != nil || len(opened) != 2 {
-		t.Fatalf("New member password failed: %v, %v", opened, err)
+		t.Fatalf("New user password failed: %v, %v", opened, err)
 	}
 	postChange, _ := ioutil.ReadFile(path)
 	var changed crypto.Shared
-	if err := json.Unmarshal(postChange, &changed); err != nil || changed.Data != updated.Data || changed.Members[0].VaultKey != updated.Members[0].VaultKey {
-		t.Fatal("Member password change modified ciphertext or wrapped vault key")
+	if err := json.Unmarshal(postChange, &changed); err != nil || changed.Data != updated.Data || changed.Users[0].VaultKey != updated.Users[0].VaultKey {
+		t.Fatal("User password change modified ciphertext or wrapped vault key")
 	}
 }
 

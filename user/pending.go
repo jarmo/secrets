@@ -1,4 +1,4 @@
-package member
+package user
 
 import (
 	"crypto/rand"
@@ -18,7 +18,7 @@ const setupCodeLifetime = 48 * time.Hour
 
 const maxPendingFileSize = 4 * 1024
 
-type pendingMember struct {
+type pendingUser struct {
 	Version       int
 	Username      string
 	SetupCodeHash string
@@ -27,21 +27,21 @@ type pendingMember struct {
 
 func CreatePending(directory, username string) (string, time.Time, error) {
 	if !validUsername.MatchString(username) {
-		return "", time.Time{}, errors.New("Invalid member username")
+		return "", time.Time{}, errors.New("Invalid user username")
 	}
 	if err := ensurePrivateDirectory(directory); err != nil {
 		return "", time.Time{}, err
 	}
-	if _, err := os.Lstat(memberPath(directory, username)); err == nil {
-		return "", time.Time{}, fmt.Errorf("Member %s already exists: %w", username, os.ErrExist)
+	if _, err := os.Lstat(userPath(directory, username)); err == nil {
+		return "", time.Time{}, fmt.Errorf("User %s already exists: %w", username, os.ErrExist)
 	} else if !os.IsNotExist(err) {
 		return "", time.Time{}, err
 	}
 
-	pendingPath := pendingMemberPath(directory, username)
+	pendingPath := pendingUserPath(directory, username)
 	if existing, err := loadPending(directory, username); err == nil {
 		if time.Now().Before(existing.ExpiresAt) {
-			return "", time.Time{}, fmt.Errorf("Member %s is awaiting activation: %w", username, os.ErrExist)
+			return "", time.Time{}, fmt.Errorf("User %s is awaiting activation: %w", username, os.ErrExist)
 		}
 		if err := os.Remove(pendingPath); err != nil {
 			return "", time.Time{}, err
@@ -56,7 +56,7 @@ func CreatePending(directory, username string) (string, time.Time, error) {
 	}
 	expiresAt := time.Now().UTC().Add(setupCodeLifetime)
 	codeHash := sha256.Sum256(codeBytes)
-	pending := pendingMember{
+	pending := pendingUser{
 		Version:       1,
 		Username:      username,
 		SetupCodeHash: base64.RawURLEncoding.EncodeToString(codeHash[:]),
@@ -78,66 +78,66 @@ func Activate(directory, username, setupCode string, password []byte) error {
 		return err
 	}
 	if !time.Now().Before(pending.ExpiresAt) {
-		return errors.New("Member setup code has expired")
+		return errors.New("User setup code has expired")
 	}
 	codeBytes, err := base64.RawURLEncoding.DecodeString(setupCode)
 	if err != nil || len(codeBytes) != 32 {
-		return errors.New("Invalid member setup code")
+		return errors.New("Invalid user setup code")
 	}
 	storedHash, err := base64.RawURLEncoding.DecodeString(pending.SetupCodeHash)
 	if err != nil || len(storedHash) != sha256.Size {
-		return errors.New("Invalid member setup record")
+		return errors.New("Invalid user setup record")
 	}
 	codeHash := sha256.Sum256(codeBytes)
 	if subtle.ConstantTimeCompare(storedHash, codeHash[:]) != 1 {
-		return errors.New("Invalid member setup code")
+		return errors.New("Invalid user setup code")
 	}
 	if err := Register(directory, username, password); err != nil {
 		return err
 	}
-	return os.Remove(pendingMemberPath(directory, username))
+	return os.Remove(pendingUserPath(directory, username))
 }
 
-func loadPending(directory, username string) (pendingMember, error) {
+func loadPending(directory, username string) (pendingUser, error) {
 	if !validUsername.MatchString(username) {
-		return pendingMember{}, errors.New("Invalid member username")
+		return pendingUser{}, errors.New("Invalid user username")
 	}
 	if err := checkPrivateDirectory(directory); err != nil {
-		return pendingMember{}, err
+		return pendingUser{}, err
 	}
-	path := pendingMemberPath(directory, username)
+	path := pendingUserPath(directory, username)
 	info, err := os.Lstat(path)
 	if err != nil {
-		return pendingMember{}, err
+		return pendingUser{}, err
 	}
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxPendingFileSize {
-		return pendingMember{}, errors.New("Invalid member setup file")
+		return pendingUser{}, errors.New("Invalid user setup file")
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return pendingMember{}, err
+		return pendingUser{}, err
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxPendingFileSize+1))
 	if err != nil {
-		return pendingMember{}, err
+		return pendingUser{}, err
 	}
 	if len(data) > maxPendingFileSize {
-		return pendingMember{}, errors.New("Invalid member setup file")
+		return pendingUser{}, errors.New("Invalid user setup file")
 	}
-	var pending pendingMember
+	var pending pendingUser
 	if err := json.Unmarshal(data, &pending); err != nil {
-		return pendingMember{}, err
+		return pendingUser{}, err
 	}
 	if pending.Version != 1 || pending.Username != username || pending.ExpiresAt.IsZero() {
-		return pendingMember{}, errors.New("Invalid member setup record")
+		return pendingUser{}, errors.New("Invalid user setup record")
 	}
 	if _, err := base64.RawURLEncoding.DecodeString(pending.SetupCodeHash); err != nil {
-		return pendingMember{}, fmt.Errorf("Invalid member setup record: %w", err)
+		return pendingUser{}, fmt.Errorf("Invalid user setup record: %w", err)
 	}
 	return pending, nil
 }
 
-func pendingMemberPath(directory, username string) string {
+func pendingUserPath(directory, username string) string {
 	return filepath.Join(directory, username+".pending.json")
 }
