@@ -43,8 +43,13 @@ func Store(configurationPath, vaultPath, vaultAlias string) string {
 		panic(err)
 	}
 
+	absoluteVaultPath, err := filepath.Abs(vaultPath)
+	if err != nil {
+		panic(err)
+	}
+
 	conf, _ := configurations(configurationPath)
-	conf = append(conf, config{Path: vaultPath, Alias: vaultAlias})
+	conf = append(conf, config{Path: absoluteVaultPath, Alias: vaultAlias})
 
 	if configJSON, err := json.MarshalIndent(conf, "", " "); err != nil {
 		panic(err)

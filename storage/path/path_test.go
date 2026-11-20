@@ -27,7 +27,11 @@ func TestStoreCreatesConfigurationDirectory(t *testing.T) {
   if err != nil {
     t.Fatal(err)
   }
-  if vaultPath != "foo.json" {
+  expectedVaultPath, err := filepath.Abs("foo.json")
+  if err != nil {
+    t.Fatal(err)
+  }
+  if vaultPath != expectedVaultPath {
     t.Fatalf("Unexpected vault path: %s", vaultPath)
   }
 
