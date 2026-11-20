@@ -24,25 +24,7 @@ func Register(directory, username string, password []byte) error {
 	if err != nil {
 		return err
 	}
-	file, err := os.OpenFile(memberPath(directory, username), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return err
-	}
-	if _, err := file.Write(data); err != nil {
-		file.Close()
-		os.Remove(file.Name())
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		file.Close()
-		os.Remove(file.Name())
-		return err
-	}
-	if err := file.Close(); err != nil {
-		os.Remove(file.Name())
-		return err
-	}
-	return nil
+	return writeExclusiveFile(memberPath(directory, username), data)
 }
 
 func Load(directory, username string) (Member, error) {
@@ -148,6 +130,28 @@ func checkPrivateDirectory(directory string) error {
 	}
 	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return fmt.Errorf("Member directory must be private: %s", directory)
+	}
+	return nil
+}
+
+func writeExclusiveFile(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return err
+	}
+	if err := file.Close(); err != nil {
+		os.Remove(file.Name())
+		return err
 	}
 	return nil
 }
