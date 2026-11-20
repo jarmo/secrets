@@ -67,6 +67,10 @@ func Initialize(path string, password []byte) error {
 	if err != nil {
 		return err
 	}
+	return initializeVaultFile(path, data)
+}
+
+func initializeVaultFile(path string, data []byte) error {
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err

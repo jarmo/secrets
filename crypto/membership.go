@@ -75,29 +75,58 @@ func RemoveSharedIdentityForMember(privateKey *ecdh.PrivateKey, shared Shared, u
 }
 
 func removeSharedIdentity(vaultKey *[32]byte, shared Shared, username string, identities []NamedIdentity) (Shared, error) {
-	secrets, err := decryptSharedData(vaultKey, shared)
-	if err != nil {
-		return Shared{}, err
-	}
 	recipients, err := resolveVaultRecipients(vaultKey, shared, identities)
 	if err != nil {
 		return Shared{}, err
 	}
-
+	remaining := make([]vaultRecipient, 0, len(recipients))
 	found := false
 	for _, recipient := range recipients {
 		if isIdentityMember(recipient.member) && recipient.name == username {
 			found = true
-			break
+			continue
 		}
+		remaining = append(remaining, recipient)
 	}
 	if !found {
 		return Shared{}, errors.New("Member does not have access to this vault")
 	}
-	if len(recipients) == 1 {
+	return rotateSharedRecipients(vaultKey, shared, remaining)
+}
+
+func RemoveSharedPasswordsForMember(privateKey *ecdh.PrivateKey, shared Shared, identities []NamedIdentity) (Shared, error) {
+	vaultKey, err := unlockIdentity(privateKey, shared)
+	if err != nil {
+		return Shared{}, err
+	}
+	defer wipeShared(vaultKey[:])
+	recipients, err := resolveVaultRecipients(&vaultKey, shared, identities)
+	if err != nil {
+		return Shared{}, err
+	}
+	remaining := make([]vaultRecipient, 0, len(recipients))
+	found := false
+	for _, recipient := range recipients {
+		if !isIdentityMember(recipient.member) {
+			found = true
+			continue
+		}
+		remaining = append(remaining, recipient)
+	}
+	if !found {
+		return Shared{}, errors.New("Vault has no password-based access to remove")
+	}
+	return rotateSharedRecipients(&vaultKey, shared, remaining)
+}
+
+func rotateSharedRecipients(vaultKey *[32]byte, shared Shared, recipients []vaultRecipient) (Shared, error) {
+	if len(recipients) == 0 {
 		return Shared{}, errors.New("Cannot remove the last vault member")
 	}
-
+	secrets, err := decryptSharedData(vaultKey, shared)
+	if err != nil {
+		return Shared{}, err
+	}
 	newVaultKey := new([32]byte)
 	if _, err := rand.Read(newVaultKey[:]); err != nil {
 		return Shared{}, err
@@ -105,9 +134,6 @@ func removeSharedIdentity(vaultKey *[32]byte, shared Shared, username string, id
 	defer wipeShared(newVaultKey[:])
 	updated := Shared{Version: shared.Version}
 	for _, recipient := range recipients {
-		if isIdentityMember(recipient.member) && recipient.name == username {
-			continue
-		}
 		wrapped, err := wrapSharedKey(recipient.publicKey, newVaultKey)
 		if err != nil {
 			return Shared{}, err

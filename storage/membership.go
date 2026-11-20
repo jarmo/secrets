@@ -85,6 +85,31 @@ func RemoveMemberForMember(vaultPath, membersDirectory, username string, private
 	return saveRotatedVault(vaultPath, updated)
 }
 
+func RemoveVaultPasswordForMember(vaultPath, membersDirectory string, privateKey *ecdh.PrivateKey) error {
+	if err := requireVault(vaultPath); err != nil {
+		return err
+	}
+	fileLock, err := lock(vaultPath)
+	if err != nil {
+		return err
+	}
+	defer fileLock.Unlock()
+
+	shared, err := loadMemberVault(vaultPath)
+	if err != nil {
+		return err
+	}
+	identities, err := loadNamedIdentities(membersDirectory)
+	if err != nil {
+		return err
+	}
+	updated, err := crypto.RemoveSharedPasswordsForMember(privateKey, shared, identities)
+	if err != nil {
+		return err
+	}
+	return saveRotatedVault(vaultPath, updated)
+}
+
 func loadNamedIdentities(directory string) ([]crypto.NamedIdentity, error) {
 	entries, err := os.ReadDir(directory)
 	if os.IsNotExist(err) {
