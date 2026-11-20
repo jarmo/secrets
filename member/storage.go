@@ -155,3 +155,10 @@ func writeExclusiveFile(path string, data []byte) error {
 	}
 	return nil
 }
+
+func Destroy(directory, username string) error {
+	if _, err := Load(directory, username); err != nil {
+		return err
+	}
+	return os.Remove(memberPath(directory, username))
+}
