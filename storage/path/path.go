@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/ioutil"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -38,6 +39,10 @@ func Aliases(configurationPath string) ([]string, error) {
 }
 
 func Store(configurationPath, vaultPath, vaultAlias string) string {
+	if err := os.MkdirAll(filepath.Dir(configurationPath), 0700); err != nil {
+		panic(err)
+	}
+
 	conf, _ := configurations(configurationPath)
 	conf = append(conf, config{Path: vaultPath, Alias: vaultAlias})
 
