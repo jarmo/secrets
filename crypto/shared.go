@@ -95,6 +95,18 @@ func AssociateIdentity(password []byte, shared Shared, identity Identity) (Share
 	return addIdentity(shared, &vaultKey, identity)
 }
 
+func AssociateIdentityForMember(privateKey *ecdh.PrivateKey, shared Shared, identity Identity) (Shared, error) {
+	vaultKey, err := unlockIdentity(privateKey, shared)
+	if err != nil {
+		return Shared{}, err
+	}
+	defer wipeShared(vaultKey[:])
+	if _, err := decryptSharedData(&vaultKey, shared); err != nil {
+		return Shared{}, err
+	}
+	return addIdentity(shared, &vaultKey, identity)
+}
+
 func DecryptSharedForMember(privateKey *ecdh.PrivateKey, shared Shared) ([]secret.Secret, error) {
 	vaultKey, err := unlockIdentity(privateKey, shared)
 	if err != nil {

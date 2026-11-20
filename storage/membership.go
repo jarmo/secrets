@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"crypto/ecdh"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -22,6 +23,18 @@ func ListMembers(vaultPath, membersDirectory string, password []byte) ([]crypto.
 	return crypto.ListSharedMembers(password, shared, identities)
 }
 
+func ListMembersForMember(vaultPath, membersDirectory string, privateKey *ecdh.PrivateKey) ([]crypto.VaultMember, error) {
+	shared, err := loadMemberVault(vaultPath)
+	if err != nil {
+		return nil, err
+	}
+	identities, err := loadNamedIdentities(membersDirectory)
+	if err != nil {
+		return nil, err
+	}
+	return crypto.ListSharedMembersForMember(privateKey, shared, identities)
+}
+
 func RemoveMember(vaultPath, membersDirectory, username string, password []byte) error {
 	if err := requireVault(vaultPath); err != nil {
 		return err
@@ -41,6 +54,31 @@ func RemoveMember(vaultPath, membersDirectory, username string, password []byte)
 		return err
 	}
 	updated, err := crypto.RemoveSharedIdentity(password, shared, username, identities)
+	if err != nil {
+		return err
+	}
+	return saveRotatedVault(vaultPath, updated)
+}
+
+func RemoveMemberForMember(vaultPath, membersDirectory, username string, privateKey *ecdh.PrivateKey) error {
+	if err := requireVault(vaultPath); err != nil {
+		return err
+	}
+	fileLock, err := lock(vaultPath)
+	if err != nil {
+		return err
+	}
+	defer fileLock.Unlock()
+
+	shared, err := loadMemberVault(vaultPath)
+	if err != nil {
+		return err
+	}
+	identities, err := loadNamedIdentities(membersDirectory)
+	if err != nil {
+		return err
+	}
+	updated, err := crypto.RemoveSharedIdentityForMember(privateKey, shared, username, identities)
 	if err != nil {
 		return err
 	}

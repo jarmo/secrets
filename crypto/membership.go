@@ -29,10 +29,23 @@ func ListSharedMembers(password []byte, shared Shared, identities []NamedIdentit
 		return nil, err
 	}
 	defer wipeShared(vaultKey[:])
-	if _, err := decryptSharedData(&vaultKey, shared); err != nil {
+	return listSharedMembers(&vaultKey, shared, identities)
+}
+
+func ListSharedMembersForMember(privateKey *ecdh.PrivateKey, shared Shared, identities []NamedIdentity) ([]VaultMember, error) {
+	vaultKey, err := unlockIdentity(privateKey, shared)
+	if err != nil {
 		return nil, err
 	}
-	recipients, err := resolveVaultRecipients(&vaultKey, shared, identities)
+	defer wipeShared(vaultKey[:])
+	return listSharedMembers(&vaultKey, shared, identities)
+}
+
+func listSharedMembers(vaultKey *[32]byte, shared Shared, identities []NamedIdentity) ([]VaultMember, error) {
+	if _, err := decryptSharedData(vaultKey, shared); err != nil {
+		return nil, err
+	}
+	recipients, err := resolveVaultRecipients(vaultKey, shared, identities)
 	if err != nil {
 		return nil, err
 	}
@@ -49,11 +62,24 @@ func RemoveSharedIdentity(password []byte, shared Shared, username string, ident
 		return Shared{}, err
 	}
 	defer wipeShared(vaultKey[:])
-	secrets, err := decryptSharedData(&vaultKey, shared)
+	return removeSharedIdentity(&vaultKey, shared, username, identities)
+}
+
+func RemoveSharedIdentityForMember(privateKey *ecdh.PrivateKey, shared Shared, username string, identities []NamedIdentity) (Shared, error) {
+	vaultKey, err := unlockIdentity(privateKey, shared)
 	if err != nil {
 		return Shared{}, err
 	}
-	recipients, err := resolveVaultRecipients(&vaultKey, shared, identities)
+	defer wipeShared(vaultKey[:])
+	return removeSharedIdentity(&vaultKey, shared, username, identities)
+}
+
+func removeSharedIdentity(vaultKey *[32]byte, shared Shared, username string, identities []NamedIdentity) (Shared, error) {
+	secrets, err := decryptSharedData(vaultKey, shared)
+	if err != nil {
+		return Shared{}, err
+	}
+	recipients, err := resolveVaultRecipients(vaultKey, shared, identities)
 	if err != nil {
 		return Shared{}, err
 	}

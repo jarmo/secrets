@@ -52,6 +52,27 @@ func AssociateMember(path string, password []byte, identity crypto.Identity) err
 	return saveVault(path, updated)
 }
 
+func AssociateMemberForMember(path string, privateKey *ecdh.PrivateKey, identity crypto.Identity) error {
+	if err := requireVault(path); err != nil {
+		return err
+	}
+	fileLock, err := lock(path)
+	if err != nil {
+		return err
+	}
+	defer fileLock.Unlock()
+
+	shared, err := loadMemberVault(path)
+	if err != nil {
+		return err
+	}
+	updated, err := crypto.AssociateIdentityForMember(privateKey, shared, identity)
+	if err != nil {
+		return err
+	}
+	return saveVault(path, updated)
+}
+
 func ReadForMember(path string, privateKey *ecdh.PrivateKey) ([]secret.Secret, error) {
 	shared, err := loadMemberVault(path)
 	if err != nil {
