@@ -15,8 +15,7 @@ import (
 	"golang.org/x/crypto/nacl/secretbox"
 )
 
-// Shared is the version 2 vault format. Each member has an independently
-// password-protected private key which can unwrap the same vault data key.
+// Shared is the v2 vault format, with a wrapped data key for each member.
 type Shared struct {
 	Version int
 	Data    string
@@ -33,8 +32,7 @@ type SharedMember struct {
 
 const maxSharedMembers = 16
 
-// EncryptShared creates a version 2 vault with one initial member. Existing
-// vaults are never converted by ordinary reads or writes.
+// EncryptShared creates a v2 vault with one password-protected member.
 func EncryptShared(password []byte, memberName string, secrets []secret.Secret) (Shared, error) {
 	if len(password) == 0 {
 		return Shared{}, errors.New("A member password is required")
@@ -85,6 +83,100 @@ func DecryptShared(password []byte, shared Shared) ([]secret.Secret, error) {
 	return decryptSharedData(&vaultKey, shared)
 }
 
+func AssociateIdentity(password []byte, shared Shared, identity Identity) (Shared, error) {
+	vaultKey, err := unlockShared(password, shared)
+	if err != nil {
+		return Shared{}, err
+	}
+	defer wipeShared(vaultKey[:])
+	if _, err := decryptSharedData(&vaultKey, shared); err != nil {
+		return Shared{}, err
+	}
+	return addIdentity(shared, &vaultKey, identity)
+}
+
+func DecryptSharedForMember(privateKey *ecdh.PrivateKey, shared Shared) ([]secret.Secret, error) {
+	vaultKey, err := unlockIdentity(privateKey, shared)
+	if err != nil {
+		return nil, err
+	}
+	defer wipeShared(vaultKey[:])
+	return decryptSharedData(&vaultKey, shared)
+}
+
+func ReencryptSharedForMember(privateKey *ecdh.PrivateKey, shared Shared, secrets []secret.Secret) (Shared, error) {
+	vaultKey, err := unlockIdentity(privateKey, shared)
+	if err != nil {
+		return Shared{}, err
+	}
+	defer wipeShared(vaultKey[:])
+	if _, err := decryptSharedData(&vaultKey, shared); err != nil {
+		return Shared{}, err
+	}
+	shared.Data, shared.Nonce, err = encryptSharedData(&vaultKey, secrets)
+	return shared, err
+}
+
+func addIdentity(shared Shared, vaultKey *[32]byte, identity Identity) (Shared, error) {
+	if err := ValidateIdentity(identity); err != nil {
+		return Shared{}, err
+	}
+	if len(shared.Members) >= maxSharedMembers {
+		return Shared{}, errors.New("Vault member limit reached")
+	}
+	publicBytes, _ := base64.StdEncoding.DecodeString(identity.PublicKey)
+	publicKey, err := ecdh.X25519().NewPublicKey(publicBytes)
+	if err != nil {
+		return Shared{}, err
+	}
+	name := identityMemberName(vaultKey, publicKey)
+	for _, existing := range shared.Members {
+		if existing.Name == name {
+			return Shared{}, errors.New("Member already has access to the vault")
+		}
+	}
+	wrapped, err := wrapSharedKey(publicKey, vaultKey)
+	if err != nil {
+		return Shared{}, err
+	}
+	shared.Members = append(shared.Members, SharedMember{Name: name, VaultKey: wrapped})
+	return shared, nil
+}
+
+func identityMemberName(vaultKey *[32]byte, publicKey *ecdh.PublicKey) string {
+	mac := hmac.New(sha256.New, vaultKey[:])
+	mac.Write([]byte("secrets-v2-identity-member"))
+	mac.Write(publicKey.Bytes())
+	return "member-" + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func unlockIdentity(privateKey *ecdh.PrivateKey, shared Shared) ([32]byte, error) {
+	if privateKey == nil {
+		return [32]byte{}, errors.New("Member key is required")
+	}
+	if err := validateShared(shared); err != nil {
+		return [32]byte{}, err
+	}
+	for _, member := range shared.Members {
+		if !isIdentityMember(member) {
+			continue
+		}
+		vaultKey, err := unwrapSharedKey(privateKey, member.VaultKey)
+		if err != nil {
+			continue
+		}
+		if member.Name == identityMemberName(&vaultKey, privateKey.PublicKey()) {
+			return vaultKey, nil
+		}
+		wipeShared(vaultKey[:])
+	}
+	return [32]byte{}, errors.New("Member cannot access this vault")
+}
+
+func isIdentityMember(member SharedMember) bool {
+	return member.PublicKey == "" && strings.HasPrefix(member.Name, "member-")
+}
+
 // ReencryptShared retains member credentials when the vault contents change.
 func ReencryptShared(password []byte, shared Shared, secrets []secret.Secret) (Shared, error) {
 	vaultKey, err := unlockShared(password, shared)
@@ -105,8 +197,7 @@ func ReencryptShared(password []byte, shared Shared, secrets []secret.Secret) (S
 	return shared, nil
 }
 
-// ChangeSharedPassword changes only the password wrapping one member's private
-// key. The vault data and other members' keys remain unchanged.
+// ChangeSharedPassword updates a password-protected member without changing vault contents.
 func ChangeSharedPassword(oldPassword, newPassword []byte, shared Shared) (Shared, error) {
 	if len(newPassword) == 0 {
 		return Shared{}, errors.New("A member password is required")
@@ -115,6 +206,9 @@ func ChangeSharedPassword(oldPassword, newPassword []byte, shared Shared) (Share
 		return Shared{}, err
 	}
 	for i := range shared.Members {
+		if isIdentityMember(shared.Members[i]) {
+			continue
+		}
 		privateKey, ok := decryptSharedPrivateKey(oldPassword, shared.Members[i].PrivateKey)
 		if !ok {
 			continue
@@ -291,6 +385,9 @@ func unlockShared(password []byte, shared Shared) ([32]byte, error) {
 		return [32]byte{}, err
 	}
 	for _, member := range shared.Members {
+		if isIdentityMember(member) {
+			continue
+		}
 		privateKey, ok := decryptSharedPrivateKey(password, member.PrivateKey)
 		if !ok {
 			continue
@@ -322,13 +419,20 @@ func validateShared(shared Shared) error {
 			return errors.New("Invalid vault format: invalid member name")
 		}
 		names[member.Name] = true
-		public, err := base64.StdEncoding.DecodeString(member.PublicKey)
-		if err != nil || len(public) != 32 {
-			return errors.New("Invalid vault format: invalid public key")
-		}
 		wrapped, err := base64.StdEncoding.DecodeString(member.VaultKey)
 		if err != nil || len(wrapped) != 32+24+32+secretbox.Overhead {
 			return errors.New("Invalid vault format: invalid wrapped vault key")
+		}
+		if isIdentityMember(member) {
+			identifier, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(member.Name, "member-"))
+			if err != nil || len(identifier) != 32 || member.PrivateKey.Data != "" || member.PrivateKey.Nonce != "" || member.PrivateKey.Salt != "" || len(member.PrivateKey.Params) != 0 {
+				return errors.New("Invalid vault format: invalid identity member")
+			}
+			continue
+		}
+		public, err := base64.StdEncoding.DecodeString(member.PublicKey)
+		if err != nil || len(public) != 32 {
+			return errors.New("Invalid vault format: invalid public key")
 		}
 		if err := validateEncryptedPrivateKey(member.PrivateKey); err != nil {
 			return fmt.Errorf("Invalid vault format: %w", err)
