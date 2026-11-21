@@ -107,6 +107,15 @@ func AssociateIdentityForUser(privateKey *ecdh.PrivateKey, shared Shared, identi
 	return addIdentity(shared, &vaultKey, identity)
 }
 
+func CanAccessSharedForUser(privateKey *ecdh.PrivateKey, shared Shared) error {
+	vaultKey, err := unlockIdentity(privateKey, shared)
+	if err != nil {
+		return err
+	}
+	wipeShared(vaultKey[:])
+	return nil
+}
+
 func DecryptSharedForUser(privateKey *ecdh.PrivateKey, shared Shared) ([]secret.Secret, error) {
 	vaultKey, err := unlockIdentity(privateKey, shared)
 	if err != nil {

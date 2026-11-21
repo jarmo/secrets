@@ -73,6 +73,14 @@ func AssociateUserForUser(path string, privateKey *ecdh.PrivateKey, identity cry
 	return saveVault(path, updated)
 }
 
+func CanAccessForUser(path string, privateKey *ecdh.PrivateKey) error {
+	shared, err := loadUserVault(path)
+	if err != nil {
+		return err
+	}
+	return crypto.CanAccessSharedForUser(privateKey, shared)
+}
+
 func ReadForUser(path string, privateKey *ecdh.PrivateKey) ([]secret.Secret, error) {
 	shared, err := loadUserVault(path)
 	if err != nil {
