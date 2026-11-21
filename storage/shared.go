@@ -87,48 +87,4 @@ func initializeVaultFile(path string, data []byte) error {
 	return nil
 }
 
-// Existing v1 vaults are converted on password changes; v2 only updates the user key.
-func ChangeSharedPassword(path string, oldPassword, newPassword []byte) (bool, error) {
-	fileLock, err := lock(path)
-	if err != nil {
-		return false, err
-	}
-	defer fileLock.Unlock()
 
-	data, err := ioutil.ReadFile(path)
-	if err != nil {
-		return false, err
-	}
-	version, err := vaultVersion(data)
-	if err != nil {
-		return false, err
-	}
-	if version == 0 {
-		var encrypted crypto.Encrypted
-		if err := json.Unmarshal(data, &encrypted); err != nil {
-			return true, err
-		}
-		secrets, err := crypto.Decrypt(oldPassword, encrypted)
-		if err != nil {
-			return true, err
-		}
-		output, err := encryptNewVault(newPassword, secrets)
-		if err != nil {
-			return true, err
-		}
-		return true, ioutil.WriteFile(path, output, 0600)
-	}
-	var shared crypto.Shared
-	if err := json.Unmarshal(data, &shared); err != nil {
-		return true, err
-	}
-	updated, err := crypto.ChangeSharedPassword(oldPassword, newPassword, shared)
-	if err != nil {
-		return true, err
-	}
-	output, err := json.MarshalIndent(updated, "", "  ")
-	if err != nil {
-		return true, err
-	}
-	return true, ioutil.WriteFile(path, output, 0600)
-}

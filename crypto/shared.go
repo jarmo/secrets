@@ -209,47 +209,6 @@ func ReencryptShared(password []byte, shared Shared, secrets []secret.Secret) (S
 	return shared, nil
 }
 
-// ChangeSharedPassword updates a password-protected user without changing vault contents.
-func ChangeSharedPassword(oldPassword, newPassword []byte, shared Shared) (Shared, error) {
-	if len(newPassword) == 0 {
-		return Shared{}, errors.New("A user password is required")
-	}
-	if err := validateShared(shared); err != nil {
-		return Shared{}, err
-	}
-	for i := range shared.Users {
-		if isIdentityUser(shared.Users[i]) {
-			continue
-		}
-		privateKey, ok := decryptSharedPrivateKey(oldPassword, shared.Users[i].PrivateKey)
-		if !ok {
-			continue
-		}
-		publicKeyBytes, _ := base64.StdEncoding.DecodeString(shared.Users[i].PublicKey)
-		if !hmac.Equal(privateKey.PublicKey().Bytes(), publicKeyBytes) {
-			return Shared{}, errors.New("Invalid vault format: user public key does not match private key")
-		}
-		vaultKey, err := unwrapSharedKey(privateKey, shared.Users[i].VaultKey)
-		if err != nil {
-			return Shared{}, err
-		}
-		_, err = decryptSharedData(&vaultKey, shared)
-		wipeShared(vaultKey[:])
-		if err != nil {
-			return Shared{}, err
-		}
-		privateBytes := privateKey.Bytes()
-		encrypted, err := encryptSharedPrivateKey(newPassword, privateBytes)
-		wipeShared(privateBytes)
-		if err != nil {
-			return Shared{}, err
-		}
-		shared.Users[i].PrivateKey = encrypted
-		return shared, nil
-	}
-	return Shared{}, errors.New("Invalid vault password!")
-}
-
 func encryptSharedData(key *[32]byte, secrets []secret.Secret) (string, string, error) {
 	plain, err := json.Marshal(secrets)
 	if err != nil {

@@ -100,33 +100,7 @@ func TestLegacyWriteRejectsWrongPasswordWithoutChangingFile(t *testing.T) {
 	}
 }
 
-func TestLegacyPasswordChangeMigratesVault(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "vault.json")
-	before := writeLegacyVault(t, path, []byte("old"), []secret.Secret{secret.New("first", "value")})
-	if changed, err := ChangeSharedPassword(path, []byte("wrong"), []byte("new")); !changed || err == nil {
-		t.Fatalf("Accepted incorrect existing password: %v, %v", changed, err)
-	}
-	unchanged, _ := ioutil.ReadFile(path)
-	if !bytes.Equal(before, unchanged) {
-		t.Fatal("Incorrect password changed legacy vault")
-	}
-	if changed, err := ChangeSharedPassword(path, []byte("old"), []byte("new")); !changed || err != nil {
-		t.Fatalf("Could not change legacy password: %v, %v", changed, err)
-	}
-	data, _ := ioutil.ReadFile(path)
-	if version, err := vaultVersion(data); err != nil || version != 2 {
-		t.Fatalf("Legacy password change did not migrate: %d, %v", version, err)
-	}
-	if _, err := Read(path, []byte("old")); err == nil {
-		t.Fatal("Old password still unlocks migrated vault")
-	}
-	opened, err := Read(path, []byte("new"))
-	if err != nil || len(opened) != 1 || opened[0].Value != "value" {
-		t.Fatalf("Password change lost data: %v, %v", opened, err)
-	}
-}
-
-func TestSharedVaultReadWriteAndPasswordChange(t *testing.T) {
+func TestSharedVaultReadWrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault.json")
 	password := []byte("alice-password")
 	original := []secret.Secret{secret.New("first", "original")}
@@ -168,23 +142,7 @@ func TestSharedVaultReadWriteAndPasswordChange(t *testing.T) {
 	if err != nil || len(opened) != 2 {
 		t.Fatalf("Vault edit lost contents: %v, %v", opened, err)
 	}
-	if changed, err := ChangeSharedPassword(path, []byte("wrong"), []byte("new")); !changed || err == nil {
-		t.Fatalf("Accepted invalid old password: %v, %v", changed, err)
-	}
-	if changed, err := ChangeSharedPassword(path, password, []byte("new-password")); !changed || err != nil {
-		t.Fatalf("Could not change v2 user password: %v, %v", changed, err)
-	}
-	if _, err := Read(path, password); err == nil {
-		t.Fatal("Old password still works")
-	}
-	if opened, err := Read(path, []byte("new-password")); err != nil || len(opened) != 2 {
-		t.Fatalf("New user password failed: %v, %v", opened, err)
-	}
-	postChange, _ := ioutil.ReadFile(path)
-	var changed crypto.Shared
-	if err := json.Unmarshal(postChange, &changed); err != nil || changed.Data != updated.Data || changed.Users[0].VaultKey != updated.Users[0].VaultKey {
-		t.Fatal("User password change modified ciphertext or wrapped vault key")
-	}
+
 }
 
 func TestSharedWriteRejectsWrongPasswordWithoutChangingFile(t *testing.T) {

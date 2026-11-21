@@ -211,67 +211,6 @@ secret-3-value]`
   }
 }
 
-func TestChangePasswordUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
-
-  newPassword := []byte("new password")
-  newPasswordConfirmation := newPassword
-
-  if err := ChangePassword(vaultPath, password(), newPassword, newPasswordConfirmation); err != nil {
-    t.Fatal(err)
-  }
-
-  filter := ""
-  listedSecrets := List(secrets(t, vaultPath, newPassword), filter)
-
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
-
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
-  }
-}
-
-func TestChangePassword_ConfirmationPasswordDoesNotMatchUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
-
-  newPassword := []byte("new password")
-  newPasswordConfirmation := []byte("different new password")
-
-  expectedError := "Passwords do not match!"
-  if err := ChangePassword(vaultPath, password(), newPassword, newPasswordConfirmation); err.Error() != expectedError {
-    t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
-  }
-
-  filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
-
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
-
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
-  }
-}
-
 func prepareArgon2idVault(t *testing.T) string {
   return prepareVault(t, "vault_test_argon2id_input.json")
 }

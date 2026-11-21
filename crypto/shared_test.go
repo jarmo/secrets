@@ -43,29 +43,6 @@ func TestSharedVaultRoundTripAndEdit(t *testing.T) {
 	}
 }
 
-func TestSharedUserPasswordChange(t *testing.T) {
-	shared, err := EncryptShared([]byte("old-password"), "alice", []secret.Secret{secret.New("name", "value")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ChangeSharedPassword([]byte("wrong"), []byte("new"), shared); err == nil {
-		t.Fatal("Password change accepted the wrong old password")
-	}
-	updated, err := ChangeSharedPassword([]byte("old-password"), []byte("new-password"), shared)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated.Data != shared.Data || updated.Nonce != shared.Nonce || updated.Users[0].VaultKey != shared.Users[0].VaultKey {
-		t.Fatal("Password change modified vault contents or vault key")
-	}
-	if _, err := DecryptShared([]byte("old-password"), updated); err == nil {
-		t.Fatal("Old password still unlocks changed user")
-	}
-	if decrypted, err := DecryptShared([]byte("new-password"), updated); err != nil || len(decrypted) != 1 {
-		t.Fatalf("New user password failed: %v", err)
-	}
-}
-
 func TestSharedRejectsMalformedMetadata(t *testing.T) {
 	shared, err := EncryptShared([]byte("password"), "alice", nil)
 	if err != nil {
@@ -116,9 +93,6 @@ func TestSharedRejectsTamperedData(t *testing.T) {
 	}
 	if _, err := ReencryptShared([]byte("password"), shared, nil); err == nil {
 		t.Fatal("Tampered ciphertext was overwritten by a vault edit")
-	}
-	if _, err := ChangeSharedPassword([]byte("password"), []byte("new"), shared); err == nil {
-		t.Fatal("Tampered ciphertext was accepted by password change")
 	}
 }
 

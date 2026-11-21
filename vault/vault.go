@@ -2,9 +2,7 @@ package vault
 
 import (
   "errors"
-  "bytes"
   "github.com/jarmo/secrets/secret"
-  "github.com/jarmo/secrets/storage"
   "github.com/jarmo/secrets/vault/add"
   "github.com/jarmo/secrets/vault/list"
   "github.com/jarmo/secrets/vault/delete"
@@ -39,14 +37,6 @@ func Edit(secrets []secret.Secret, id uuid.UUID, newName, newValue string) (*sec
 
   editedSecret, newSecrets := edit.Execute(secrets, existingSecretIndex, newName, newValue)
   return &editedSecret, newSecrets, nil
-}
-
-func ChangePassword(storagePath string, currentPassword, newPassword, newPasswordConfirmation []byte) error {
-  if !bytes.Equal(newPassword, newPasswordConfirmation) {
-    return errors.New("Passwords do not match!")
-  }
-  _, err := storage.ChangeSharedPassword(storagePath, currentPassword, newPassword)
-  return err
 }
 
 func findIndexById(secrets []secret.Secret, id uuid.UUID) int {
