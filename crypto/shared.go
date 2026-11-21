@@ -223,12 +223,12 @@ func encryptSharedData(key *[32]byte, secrets []secret.Secret) (string, string, 
 	if err != nil {
 		return "", "", err
 	}
+	defer wipeShared(plain)
 	var nonce [24]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return "", "", err
 	}
 	ciphertext := secretbox.Seal(nil, plain, &nonce, key)
-	wipeShared(plain)
 	return base64.StdEncoding.EncodeToString(ciphertext), base64.StdEncoding.EncodeToString(nonce[:]), nil
 }
 

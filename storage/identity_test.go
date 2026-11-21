@@ -15,13 +15,13 @@ import (
 
 func TestUserIdentityWorksAcrossVaultsAndPasswordChanges(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
-	if err := user.Register(directory, "bob", []byte("bob-old")); err != nil {
+	if err := user.Register(directory, "bob", []byte("bob-old-password")); err != nil {
 		t.Fatal(err)
 	}
 	if err := user.Register(directory, "carol", []byte("carol-password")); err != nil {
 		t.Fatal(err)
 	}
-	bob, bobKey, err := user.Authenticate(directory, "bob", []byte("bob-old"))
+	bob, bobKey, err := user.Authenticate(directory, "bob", []byte("bob-old-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,10 +54,10 @@ func TestUserIdentityWorksAcrossVaultsAndPasswordChanges(t *testing.T) {
 		}
 	}
 
-	if err := user.ChangePassword(directory, "bob", []byte("bob-old"), []byte("bob-new-password")); err != nil {
+	if err := user.ChangePassword(directory, "bob", []byte("bob-old-password"), []byte("bob-new-password")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := user.Authenticate(directory, "bob", []byte("bob-old")); err == nil {
+	if _, _, err := user.Authenticate(directory, "bob", []byte("bob-old-password")); err == nil {
 		t.Fatal("Old global password still works")
 	}
 	_, newKey, err := user.Authenticate(directory, "bob", []byte("bob-new-password"))

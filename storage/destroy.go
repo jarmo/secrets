@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/jarmo/secrets/user"
@@ -40,7 +39,7 @@ func DestroyUser(vaultPaths []string, usersDirectory, username string, actingKey
 		if err := requireVault(absolutePath); err != nil {
 			return fmt.Errorf("Vault %s: %w", absolutePath, err)
 		}
-		data, err := os.ReadFile(absolutePath)
+		data, err := readVaultFile(absolutePath)
 		if err != nil {
 			return err
 		}

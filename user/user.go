@@ -20,6 +20,9 @@ func New(username string, password []byte) (User, error) {
 	if !validUsername.MatchString(username) {
 		return User{}, errors.New("Invalid user username")
 	}
+	if err := ValidatePassword(password); err != nil {
+		return User{}, err
+	}
 	identity, err := crypto.NewIdentity(password)
 	if err != nil {
 		return User{}, err

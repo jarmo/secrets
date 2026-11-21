@@ -3,7 +3,6 @@ package storage
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"os"
 
 	"github.com/jarmo/secrets/crypto"
@@ -22,7 +21,7 @@ func vaultVersion(data []byte) (int, error) {
 }
 
 func encryptForStorage(path string, password []byte, secrets []secret.Secret) ([]byte, error) {
-	existing, err := ioutil.ReadFile(path)
+	existing, err := readVaultFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
@@ -75,7 +74,17 @@ func initializeVaultFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
+	if int64(len(data)) > maxVaultFileSize {
+		file.Close()
+		os.Remove(path)
+		return fmt.Errorf("Vault exceeds maximum size of %d bytes", maxVaultFileSize)
+	}
 	if _, err := file.Write(data); err != nil {
+		file.Close()
+		os.Remove(path)
+		return err
+	}
+	if err := file.Sync(); err != nil {
 		file.Close()
 		os.Remove(path)
 		return err

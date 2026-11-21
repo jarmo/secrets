@@ -4,7 +4,6 @@ import (
 	"crypto/ecdh"
 	"encoding/json"
 	"errors"
-	"os"
 
 	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/secret"
@@ -20,7 +19,7 @@ func AssociateUser(path string, password []byte, identity crypto.Identity) error
 	}
 	defer fileLock.Unlock()
 
-	data, err := os.ReadFile(path)
+	data, err := readVaultFile(path)
 	if err != nil {
 		return err
 	}
@@ -111,7 +110,7 @@ func WriteForUser(path string, privateKey *ecdh.PrivateKey, secrets []secret.Sec
 }
 
 func loadUserVault(path string) (crypto.Shared, error) {
-	data, err := os.ReadFile(path)
+	data, err := readVaultFile(path)
 	if err != nil {
 		return crypto.Shared{}, err
 	}
@@ -130,14 +129,8 @@ func loadUserVault(path string) (crypto.Shared, error) {
 }
 
 func requireVault(path string) error {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() {
-		return errors.New("Vault must be a regular file")
-	}
-	return nil
+	_, err := readVaultFile(path)
+	return err
 }
 
 func saveVault(path string, shared crypto.Shared) error {
@@ -145,5 +138,5 @@ func saveVault(path string, shared crypto.Shared) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0600)
+	return writeVaultFile(path, data)
 }

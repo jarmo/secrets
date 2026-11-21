@@ -28,11 +28,13 @@ func Encrypt(password []byte, secrets []secret.Secret) Encrypted {
   if encryptedSecretJSON, err := json.Marshal(secrets); err != nil {
     panic(err)
   } else {
+    defer wipeShared(encryptedSecretJSON)
     salt := GenerateRandomBytes(32)
     time := 3
     memory := 64*1024
     threads := 4
     secretKey := argon2idSecretKey(password, salt, argon2idParams{Time: time, Memory: memory, Threads: threads})
+    defer wipeShared(secretKey[:])
     var nonce [24]byte
     copy(nonce[:], GenerateRandomBytes(24))
 
@@ -70,14 +72,18 @@ func Decrypt(password []byte, encryptedSecrets Encrypted) ([]secret.Secret, erro
   }
 
   secretKey := secretKey(password, salt, params)
+  defer wipeShared(secretKey[:])
   var nonce [24]byte
   copy(nonce[:], nonceBytes)
   var decryptedSecrets []secret.Secret
 
   if decryptedSecretsJSON, ok := secretbox.Open(nil, data, &nonce, &secretKey); !ok {
     return make([]secret.Secret, 0), errors.New("Invalid vault password!")
-  } else if err := json.Unmarshal(decryptedSecretsJSON, &decryptedSecrets); err != nil {
-    return nil, fmt.Errorf("Invalid vault format: invalid decrypted secrets: %w", err)
+  } else {
+    defer wipeShared(decryptedSecretsJSON)
+    if err := json.Unmarshal(decryptedSecretsJSON, &decryptedSecrets); err != nil {
+      return nil, fmt.Errorf("Invalid vault format: invalid decrypted secrets: %w", err)
+    }
   }
 
   return decryptedSecrets, nil
@@ -115,6 +121,7 @@ func argon2idSecretKey(password, salt []byte, params argon2idParams) [32]byte {
 
   var secretKey [32]byte
   copy(secretKey[:], secretKeyBytes)
+  wipeShared(secretKeyBytes)
 
   return secretKey
 }

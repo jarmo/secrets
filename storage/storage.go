@@ -3,8 +3,8 @@ package storage
 import (
 	"encoding/json"
 	"errors"
-	"io/ioutil"
 	"time"
+	"os"
 
 	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/secret"
@@ -12,7 +12,7 @@ import (
 )
 
 func Read(path string, password []byte) ([]secret.Secret, error) {
-	if encryptedSecretsJSON, err := ioutil.ReadFile(path); err != nil {
+	if encryptedSecretsJSON, err := readVaultFile(path); err != nil {
 		return nil, err
 	} else {
 		version, err := vaultVersion(encryptedSecretsJSON)
@@ -51,13 +51,23 @@ func Write(path string, password []byte, decryptedSecrets []secret.Secret) {
 	if err != nil {
 		panic(err)
 	}
-	if err := ioutil.WriteFile(path, encryptedSecretsJSON, 0600); err != nil {
+	if err := writeVaultFile(path, encryptedSecretsJSON); err != nil {
 		panic(err)
 	}
 }
 
 func lock(path string) (*fslock.Lock, error) {
-	lock := fslock.New(path)
+	// Lock a stable sidecar inode: vault files are replaced atomically by rename.
+	// Locking the vault inode itself would no longer serialize later writers.
+	lockPath := path + ".lock"
+	if info, err := os.Lstat(lockPath); err == nil {
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("Vault lock must be a regular file")
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	lock := fslock.New(lockPath)
 	for i := 0; i < 5; i++ {
 		err := lock.TryLock()
 		if err == nil {

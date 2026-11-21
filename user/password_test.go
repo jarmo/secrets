@@ -22,3 +22,11 @@ func TestValidatePasswordLength(t *testing.T) {
 		}
 	}
 }
+
+func TestNewUserEnforcesPasswordPolicy(t *testing.T) {
+	for _, size := range []int{0, 11, 1025} {
+		if _, err := New("alice", bytes.Repeat([]byte("x"), size)); err == nil {
+			t.Fatalf("User was registered with %d-byte password", size)
+		}
+	}
+}

@@ -3,7 +3,6 @@ package storage
 import (
 	"crypto/ecdh"
 	"encoding/json"
-	"os"
 
 	"github.com/jarmo/secrets/crypto"
 )
@@ -30,7 +29,7 @@ func AssociateUserRetiringPasswords(path, directory string, password []byte, ide
 	}
 	defer fileLock.Unlock()
 
-	data, err := os.ReadFile(path)
+	data, err := readVaultFile(path)
 	if err != nil {
 		return err
 	}

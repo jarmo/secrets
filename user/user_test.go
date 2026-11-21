@@ -98,14 +98,14 @@ func TestUserPasswordChangePreservesIdentity(t *testing.T) {
 func TestUserRejectsInvalidInput(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
 	for _, username := range []string{"", ".", "..", "../alice", "Alice", "alice/bob", "bob ", "a@b", "a" + string(bytes.Repeat([]byte("a"), 64))} {
-		if err := Register(directory, username, []byte("password")); err == nil {
+		if err := Register(directory, username, []byte("valid-password")); err == nil {
 			t.Fatalf("Accepted invalid username %q", username)
 		}
 	}
 	if err := Register(directory, "bob", nil); err == nil {
 		t.Fatal("Accepted an empty password")
 	}
-	if err := Register(directory, "bob", []byte("password")); err != nil {
+	if err := Register(directory, "bob", []byte("valid-password")); err != nil {
 		t.Fatal(err)
 	}
 	bob, err := Load(directory, "bob")
@@ -113,12 +113,12 @@ func TestUserRejectsInvalidInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	bob.Identity.PublicKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	if _, err := bob.Unlock([]byte("password")); err == nil {
+	if _, err := bob.Unlock([]byte("valid-password")); err == nil {
 		t.Fatal("Tampering with the public key went undetected")
 	}
 	bob, _ = Load(directory, "bob")
 	bob.Identity.PrivateKey.Params["Memory"] = 1 << 30
-	if _, err := bob.Unlock([]byte("password")); err == nil {
+	if _, err := bob.Unlock([]byte("valid-password")); err == nil {
 		t.Fatal("Unbounded Argon2 parameters were accepted")
 	}
 	if err := os.Chmod(directory, 0755); err != nil {
@@ -131,7 +131,7 @@ func TestUserRejectsInvalidInput(t *testing.T) {
 
 func TestUserRejectsUnsafeStoredFiles(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
-	if err := Register(directory, "bob", []byte("password")); err != nil {
+	if err := Register(directory, "bob", []byte("valid-password")); err != nil {
 		t.Fatal(err)
 	}
 	accountPath := filepath.Join(directory, "bob.json")

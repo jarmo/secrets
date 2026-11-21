@@ -47,6 +47,13 @@ func Load(directory, username string) (User, error) {
 		return User{}, err
 	}
 	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil {
+		return User{}, err
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) || opened.Size() > maxUserFileSize {
+		return User{}, errors.New("User file changed or is too large")
+	}
 	data, err := io.ReadAll(io.LimitReader(file, maxUserFileSize+1))
 	if err != nil {
 		return User{}, err
