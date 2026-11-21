@@ -1,44 +1,44 @@
 # secrets
 
-**Secure** and simple passwords manager written in [Go](https://golang.org/). It aims to be *NYAPM* (Not Yet Another Password Manager), but tries to be different from others by following UNIX philosophy of doing only one thing and doing it well.
+**secrets** is a simple, self-hosted secrets manager written in [Go](https://go.dev/), following the UNIX philosophy of doing one thing well.
 
 ## Features
 
-* stores your secrets encrypted at rest;
-* secrets can be anything from passwords, 2FA backup codes, diary entries to private keys;
-* does not leak count nor nature of your secrets;
-* uses an alternative easy to use secure cryptography provided by [libsodium](https://download.libsodium.org/doc/) and [Argon2id](https://www.cryptolux.org/images/0/0d/Argon2.pdf);
-* supports multiple vaults with different passwords;
-* has [CLI](https://github.com/jarmo/secrets-cli) and [Web](https://github.com/jarmo/secrets-web) interface pre-built binaries for macOS, Linux and Windows, but can be compiled for many other platforms too due to usage of underlying Go language;
-* may be used as an independent Go library.
+* Stores passwords, recovery codes, notes, private keys and other secrets encrypted at rest.
+* Supports multiple vaults and users. Each user has one password and can access any vault they have been granted access to.
+* Uses authenticated encryption and [Argon2id](https://www.rfc-editor.org/rfc/rfc9106.html) for password-based key protection.
+* Keeps vault files under your control; no cloud service is required.
+* Can be used through the [CLI](https://github.com/jarmo/secrets-cli), the [self-hosted web app](https://github.com/jarmo/secrets-web), or directly as a Go library.
 
-### Anti-Features
+## Non-goals
 
-* does not sync your secrets to any cloud - you have [complete control](https://palant.de/2019/03/18/should-you-be-concerned-about-lastpass-uploading-your-passwords-to-its-server/) over them;
-* does not allow to recover any passwords when vault password has been forgotten - there's no built-in backdoor;
-* does not [leak anything to 3rd parties](https://reports.exodus-privacy.eu.org/en/reports/165465/) - only you know about your secrets;
-* does not generate any passwords - use [proper tools](https://linux.die.net/man/1/pwgen) for that, but avoid [improper ones](http://seclists.org/oss-sec/2018/q1/11);
-* does not auto-fill any passwords anywhere (you [don't want](https://freedom-to-tinker.com/2017/12/27/no-boundaries-for-user-identities-web-trackers-exploit-browser-login-managers/) that anyway) - it's up to you how you will fill your passwords;
-* does not have any mobile apps nor browser plugins - less possible attack vectors;
-* does not [remove already existing features](https://discussions.agilebits.com/discussion/105305/standalone-local-vault-option-gone) - always possibility to create your own fork since it is an open-source software and will be like that.
+* No built-in cloud synchronization, password autofill, browser extension or mobile app.
+* No password recovery or backdoor. If nobody retains credentials that can unlock a vault, access to it is lost.
+* No password generation; use a dedicated password generator if needed.
 
-## Is it secure?
+## Getting started
 
-**Yes**, as long as its underlying cryptography is not broken. However, there are no 100% secure systems and there's no way to guarantee that. All in all, I'd say that using this is more secure than using any SaaS as a password manager because everything is under your control. The most secure system is not a software itself, but it's how and where you use it.
+Users must be created and activated before they can access a vault. The CLI can do everything without the web app:
 
-## Usage
+```sh
+secrets user-create alice
+secrets user-activate alice
+secrets initialize --path /path/to/production.json --alias production --user alice
+secrets add "my secret" --alias production --user alice
+```
 
-It is possible to use secrets from [command line](https://github.com/jarmo/secrets-cli), as a [self-hosted web application](https://github.com/jarmo/secrets-web)
-or as a library.
+See the [CLI README](https://github.com/jarmo/secrets-cli#readme) for setup, vault sharing, and administration. The [web README](https://github.com/jarmo/secrets-web#readme) explains browser access and account activation.
+
+## Security and backups
+
+Security depends on the cryptography, the host and filesystem permissions, and how credentials are handled. Back up both vault files **and** user-account data. Losing all authorized user credentials means losing access to the vault; there is no recovery mechanism.
 
 ## Development
 
-Retrieve dependencies and run tests
-
-```
+```sh
 git clone https://github.com/jarmo/secrets.git
 cd secrets
-make
+make test
 ```
 
 ## Background Story
