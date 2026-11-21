@@ -54,13 +54,13 @@ func TestUserIdentityWorksAcrossVaultsAndPasswordChanges(t *testing.T) {
 		}
 	}
 
-	if err := user.ChangePassword(directory, "bob", []byte("bob-old"), []byte("bob-new")); err != nil {
+	if err := user.ChangePassword(directory, "bob", []byte("bob-old"), []byte("bob-new-password")); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := user.Authenticate(directory, "bob", []byte("bob-old")); err == nil {
 		t.Fatal("Old global password still works")
 	}
-	_, newKey, err := user.Authenticate(directory, "bob", []byte("bob-new"))
+	_, newKey, err := user.Authenticate(directory, "bob", []byte("bob-new-password"))
 	if err != nil {
 		t.Fatal(err)
 	}

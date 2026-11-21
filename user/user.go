@@ -42,6 +42,9 @@ func (user User) Unlock(password []byte) (*ecdh.PrivateKey, error) {
 }
 
 func (user User) ChangePassword(currentPassword, newPassword []byte) (User, error) {
+	if err := ValidatePassword(newPassword); err != nil {
+		return User{}, err
+	}
 	if err := user.Validate(); err != nil {
 		return User{}, err
 	}

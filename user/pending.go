@@ -73,6 +73,9 @@ func CreatePending(directory, username string) (string, time.Time, error) {
 }
 
 func Activate(directory, username, setupCode string, password []byte) error {
+	if err := ValidatePassword(password); err != nil {
+		return err
+	}
 	pending, err := loadPending(directory, username)
 	if err != nil {
 		return err

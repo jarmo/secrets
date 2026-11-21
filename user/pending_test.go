@@ -76,6 +76,14 @@ func TestPendingCannotBeClaimedWithoutCode(t *testing.T) {
 	if err := Activate(directory, "bob", code, nil); err == nil {
 		t.Fatal("Accepted empty user password")
 	}
+	for _, length := range []int{11, 1025} {
+		if err := Activate(directory, "bob", code, bytes.Repeat([]byte("x"), length)); err == nil {
+			t.Fatalf("Accepted %d-byte password", length)
+		}
+		if _, err := Load(directory, "bob"); !os.IsNotExist(err) {
+			t.Fatalf("Invalid password created an account: %v", err)
+		}
+	}
 	if _, err := Load(directory, "bob"); !os.IsNotExist(err) {
 		t.Fatalf("Incorrect attempt created account: %v", err)
 	}
