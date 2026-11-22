@@ -50,3 +50,7 @@ make test
 ## Background Story
 
 I've used [LastPass](https://www.lastpass.com/) and [mitro](http://www.mitro.co/) in the past to store my secrets, but didn't feel too secure with either of them due to security vulnerabilities and/or one of them being shut down. I've got enough of switching between different managers and decided to write my own. I did write a version of **secrets** in Ruby a few years ago, but decided to give Go a try due to its portability features and here's the result. I've also decided to use a cryptographic library called libsodium, which is secure and has an easy API for avoiding making stupid mistakes.
+
+## User directory configuration
+
+`storage/path` accepts the existing JSON array of `{ "Path", "Alias" }` entries and a new object containing `"UsersDir"` (an absolute account-directory path) and `"Vaults"` (the same array). `UsersDirectory(configPath)` returns an empty string if no override is configured; callers retain their existing defaults. The library writes the new object format on the next vault configuration update, without rewriting files on reads. The CLI and web `--users-dir` flags override this setting.
