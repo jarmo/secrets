@@ -50,6 +50,9 @@ func TestVaultAtomicWriteKeepsPrivatePermissions(t *testing.T) {
 	if err := os.WriteFile(path, []byte("old"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
 	if err := writeVaultFile(path, []byte("new")); err != nil {
 		t.Fatal(err)
 	}
@@ -60,5 +63,41 @@ func TestVaultAtomicWriteKeepsPrivatePermissions(t *testing.T) {
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatalf("Unexpected vault permissions: %v %v", info, err)
+	}
+}
+
+func TestVaultAtomicWritePreservesGroupAccess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	if err := os.WriteFile(path, []byte("old"), 0660); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0660); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := writeVaultFile(path, []byte("new")); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0660 {
+			t.Fatalf("Group access was lost after replacement: %v, %v", info, err)
+		}
+	}
+}
+
+func TestVaultAtomicWritePreservesGroupReadOnlyAccess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.json")
+	if err := os.WriteFile(path, []byte("old"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0640); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeVaultFile(path, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0640 {
+		t.Fatalf("Group read access was lost: %v, %v", info, err)
 	}
 }

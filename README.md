@@ -33,6 +33,12 @@ See the [CLI README](https://github.com/jarmo/secrets-cli#readme) for setup, vau
 
 Security depends on the cryptography, the host and filesystem permissions, and how credentials are handled. Back up both vault files **and** user-account data. Losing all authorized user credentials means losing access to the vault; there is no recovery mechanism.
 
+For setups with separate web and synchronization service accounts, group access must be explicitly enabled using a **trusted** Unix group. Set the `users/` directory to mode `2770` (setgid, owner/group access only), and account and pending JSON files to `0660`. By default, the library still creates private `0700`/`0600` accounts. World-accessible account files and shared directories without setgid remain rejected. Existing encrypted vault files retain their group read/write permissions across atomic updates, but new vaults default to `0600`. Keep `.lock` files local: they are intentionally persistent filesystem locks and should be ignored by synchronization tools.
+
+## Migrating legacy vaults
+
+Older password-only vaults must be converted to user-based access **before upgrading to the next major version**, which will remove legacy support. Follow the [CLI migration guide](https://github.com/jarmo/secrets-cli#migrating-legacy-vaults) for an example that migrates and verifies every legacy vault. Back up the vault files, configuration and user-account data **before and after migration**; retain the pre-migration backups until recovery has been verified.
+
 ## Development
 
 ```sh
