@@ -23,9 +23,11 @@ Users must be created and activated before they can access a vault. The CLI can 
 ```sh
 secrets user-create alice
 secrets user-activate alice
-secrets initialize --path /path/to/production.json --alias production --user alice
-secrets add "my secret" --alias production --user alice
+secrets initialize --path /path/to/production.json --alias production
+secrets add "my secret" --alias production
 ```
+
+Enter `alice` when prompted for the vault owner during initialization, and enter her username and password when adding a secret.
 
 See the [CLI README](https://github.com/jarmo/secrets-cli#readme) for setup, vault sharing, and administration. The [web README](https://github.com/jarmo/secrets-web#readme) explains browser access and account activation.
 
@@ -35,9 +37,9 @@ Security depends on the cryptography, the host and filesystem permissions, and h
 
 For setups with separate web and synchronization service accounts, group access must be explicitly enabled using a **trusted** Unix group. Set the `users/` directory to mode `2770` (setgid, owner/group access only), and account and pending JSON files to `0660`. By default, the library still creates private `0700`/`0600` accounts. World-accessible account files and shared directories without setgid remain rejected. Existing encrypted vault files retain their group read/write permissions across atomic updates, but new vaults default to `0600`. Keep `.lock` files local: they are intentionally persistent filesystem locks and should be ignored by synchronization tools.
 
-## Migrating legacy vaults
+## Legacy vaults
 
-Older password-only vaults must be converted to user-based access **before upgrading to the next major version**, which will remove legacy support. Follow the [CLI migration guide](https://github.com/jarmo/secrets-cli#migrating-legacy-vaults) for an example that migrates and verifies every legacy vault. Back up the vault files, configuration and user-account data **before and after migration**; retain the pre-migration backups until recovery has been verified.
+Legacy password-only vaults are no longer supported. If you still use them, stay on the latest [secrets-cli 7.x](https://github.com/jarmo/secrets-cli/releases) and [secrets-web 2.x](https://github.com/jarmo/secrets-web/releases). Back up and migrate all legacy vaults to user-only access with CLI 7.x before upgrading to CLI 8.x or web 3.x. See the [7.x migration guide](https://github.com/jarmo/secrets-cli/blob/v7.1.1/README.md#migrating-legacy-vaults). Existing user-only version-2 vaults do not need migration.
 
 ## Development
 

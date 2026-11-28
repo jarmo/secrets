@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/jarmo/secrets/crypto"
-	"github.com/jarmo/secrets/secret"
 )
 
 func vaultVersion(data []byte) (int, error) {
@@ -14,59 +13,13 @@ func vaultVersion(data []byte) (int, error) {
 	if err := json.Unmarshal(data, &header); err != nil {
 		return 0, err
 	}
-	if header.Version != 0 && header.Version != 2 {
+	if header.Version == 0 {
+		return 0, crypto.ErrLegacyVault
+	}
+	if header.Version != 2 {
 		return 0, fmt.Errorf("Unsupported vault version: %d", header.Version)
 	}
 	return header.Version, nil
-}
-
-func encryptForStorage(path string, password []byte, secrets []secret.Secret) ([]byte, error) {
-	existing, err := readVaultFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	if len(existing) == 0 {
-		return encryptNewVault(password, secrets)
-	}
-	version, err := vaultVersion(existing)
-	if err != nil {
-		return nil, err
-	}
-	if version == 0 {
-		var encrypted crypto.Encrypted
-		if err := json.Unmarshal(existing, &encrypted); err != nil {
-			return nil, err
-		}
-		if _, err := crypto.Decrypt(password, encrypted); err != nil {
-			return nil, err
-		}
-		return encryptNewVault(password, secrets)
-	}
-	var shared crypto.Shared
-	if err := json.Unmarshal(existing, &shared); err != nil {
-		return nil, err
-	}
-	updated, err := crypto.ReencryptShared(password, shared, secrets)
-	if err != nil {
-		return nil, err
-	}
-	return json.MarshalIndent(updated, "", "  ")
-}
-
-func encryptNewVault(password []byte, secrets []secret.Secret) ([]byte, error) {
-	shared, err := crypto.EncryptShared(password, "owner", secrets)
-	if err != nil {
-		return nil, err
-	}
-	return json.MarshalIndent(shared, "", "  ")
-}
-
-func Initialize(path string, password []byte) error {
-	data, err := encryptNewVault(password, nil)
-	if err != nil {
-		return err
-	}
-	return initializeVaultFile(path, data)
 }
 
 func initializeVaultFile(path string, data []byte) error {

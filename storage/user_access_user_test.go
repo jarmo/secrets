@@ -18,19 +18,11 @@ func TestUserCredentialsManageVaultWithoutOriginalPassword(t *testing.T) {
 		}
 	}
 	vaultPath := filepath.Join(t.TempDir(), "vault.json")
-	vaultPassword := []byte("original-vault-password")
-	if err := Initialize(vaultPath, vaultPassword); err != nil {
-		t.Fatal(err)
-	}
-	alice, err := user.Load(directory, "alice")
+	alice, aliceKey, err := user.Authenticate(directory, "alice", []byte("alice-password"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := AssociateUser(vaultPath, vaultPassword, alice.Identity); err != nil {
-		t.Fatal(err)
-	}
-	_, aliceKey, err := user.Authenticate(directory, "alice", []byte("alice-password"))
-	if err != nil {
+	if err := InitializeForUser(vaultPath, alice.Identity); err != nil {
 		t.Fatal(err)
 	}
 	for _, username := range []string{"bob", "carol"} {
@@ -43,10 +35,10 @@ func TestUserCredentialsManageVaultWithoutOriginalPassword(t *testing.T) {
 		}
 	}
 	users, err := ListUsersForUser(vaultPath, directory, aliceKey)
-	if err != nil || len(users) != 4 {
+	if err != nil || len(users) != 3 {
 		t.Fatalf("Unexpected user list: %+v, %v", users, err)
 	}
-	if users[0].Name != "owner" || !users[0].PasswordBased || users[1].Name != "alice" || users[2].Name != "bob" || users[3].Name != "carol" {
+	if users[0].Name != "alice" || users[1].Name != "bob" || users[2].Name != "carol" {
 		t.Fatalf("Unexpected users: %+v", users)
 	}
 	entries := []secret.Secret{secret.New("service", "token")}
@@ -84,9 +76,6 @@ func TestUserCredentialsManageVaultWithoutOriginalPassword(t *testing.T) {
 	if _, err := ReadForUser(vaultPath, bobKey); err == nil {
 		t.Fatal("Removed user still has access")
 	}
-	if secrets, err := Read(vaultPath, vaultPassword); err != nil || len(secrets) != 1 {
-		t.Fatalf("Legacy password access was lost: %v", err)
-	}
 }
 
 func TestUserManagementRejectsUnauthorizedIdentityWithoutChanges(t *testing.T) {
@@ -97,14 +86,19 @@ func TestUserManagementRejectsUnauthorizedIdentityWithoutChanges(t *testing.T) {
 		}
 	}
 	vaultPath := filepath.Join(t.TempDir(), "vault.json")
-	if err := Initialize(vaultPath, []byte("original-password")); err != nil {
+	alice, aliceKey, err := user.Authenticate(directory, "alice", []byte("alice-password"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, username := range []string{"alice", "bob"} {
-		record, _ := user.Load(directory, username)
-		if err := AssociateUser(vaultPath, []byte("original-password"), record.Identity); err != nil {
-			t.Fatal(err)
-		}
+	if err := InitializeForUser(vaultPath, alice.Identity); err != nil {
+		t.Fatal(err)
+	}
+	bob, err := user.Load(directory, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := AssociateUserForUser(vaultPath, aliceKey, bob.Identity); err != nil {
+		t.Fatal(err)
 	}
 	_, unauthorizedKey, err := user.Authenticate(directory, "mallory", []byte("mallory-password"))
 	if err != nil {

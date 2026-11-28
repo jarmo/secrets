@@ -3,19 +3,15 @@ package vault
 import (
   "testing"
   "fmt"
-  "os"
-  "io/ioutil"
   "github.com/satori/go.uuid"
   "github.com/jarmo/secrets/secret"
-  "github.com/jarmo/secrets/storage"
 )
 
-func TestListUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestList(t *testing.T) {
+  entries := initialSecrets()
 
   filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := `[
 [0da52a01-302d-4e2f-8200-a4d4226699af]
@@ -33,12 +29,11 @@ secret-3-value]`
   }
 }
 
-func TestList_WithFilterUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestList_WithFilter(t *testing.T) {
+  entries := initialSecrets()
 
   filter := "secret-2"
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := `[
 [2b57a54a-c70b-4a81-87db-7839d16f0176]
@@ -50,15 +45,14 @@ secret-2-value]`
   }
 }
 
-func TestAddUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestAdd(t *testing.T) {
+  entries := initialSecrets()
 
-  addedSecret, newSecrets := Add(secrets(t, vaultPath, password()), "secret-4-name", "secret-4-value")
-  storage.Write(vaultPath, password(), newSecrets)
+  addedSecret, newSecrets := Add(entries, "secret-4-name", "secret-4-value")
+  entries = newSecrets
 
   filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := fmt.Sprintf(`[
 [0da52a01-302d-4e2f-8200-a4d4226699af]
@@ -79,23 +73,22 @@ secret-4-value]`, addedSecret.Id)
   }
 }
 
-func TestDeleteUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestDelete(t *testing.T) {
+  entries := initialSecrets()
 
   id, _ := uuid.FromString("2b57a54a-c70b-4a81-87db-7839d16f0176")
-  if deletedSecret, newSecrets, err := Delete(secrets(t, vaultPath, password()), id); err != nil {
+  if deletedSecret, newSecrets, err := Delete(entries, id); err != nil {
     t.Fatal(err)
   } else {
     expectedDeletedSecret := secret.Secret{id, "secret-2-name", "secret-2-value"}
     if fmt.Sprintf("%v", expectedDeletedSecret) != fmt.Sprintf("%v", deletedSecret) {
       t.Fatal(fmt.Sprintf("Expected deleted secret to be %s, but got %s", expectedDeletedSecret, deletedSecret))
     }
-    storage.Write(vaultPath, password(), newSecrets)
+    entries = newSecrets
   }
 
   filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := `[
 [0da52a01-302d-4e2f-8200-a4d4226699af]
@@ -110,22 +103,21 @@ secret-3-value]`
   }
 }
 
-func TestDelete_NonExistingIdUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestDelete_NonExistingId(t *testing.T) {
+  entries := initialSecrets()
 
   id, _ := uuid.FromString("2b57a54a-0000-0000-87db-7839d16f0176")
   expectedError := "Secret by specified id not found!"
-  if deletedSecret, newSecrets, err := Delete(secrets(t, vaultPath, password()), id); err.Error() != expectedError {
+  if deletedSecret, newSecrets, err := Delete(entries, id); err.Error() != expectedError {
     t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
   } else if deletedSecret != nil {
     t.Fatal(fmt.Sprintf("Expected not to return any deleted secrets, but got: %v", deletedSecret))
   } else {
-    storage.Write(vaultPath, password(), newSecrets)
+    entries = newSecrets
   }
 
   filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := `[
 [0da52a01-302d-4e2f-8200-a4d4226699af]
@@ -143,12 +135,11 @@ secret-3-value]`
   }
 }
 
-func TestEditUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestEdit(t *testing.T) {
+  entries := initialSecrets()
 
   id, _ := uuid.FromString("2b57a54a-c70b-4a81-87db-7839d16f0176")
-  if editedSecret, newSecrets, err := Edit(secrets(t, vaultPath, password()), id, "secret-2-new-name", "secret-2-new-value"); err != nil {
+  if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err != nil {
     t.Fatal(err)
   } else {
     expectedEditedSecret := secret.Secret{id, "secret-2-new-name", "secret-2-new-value"}
@@ -156,11 +147,11 @@ func TestEditUsingArgon2idKey(t *testing.T) {
       t.Fatal(fmt.Sprintf("Expected edited secret to be %s, but got %s", expectedEditedSecret, editedSecret))
     }
 
-    storage.Write(vaultPath, password(), newSecrets)
+    entries = newSecrets
   }
 
   filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := `[
 [0da52a01-302d-4e2f-8200-a4d4226699af]
@@ -178,22 +169,21 @@ secret-3-value]`
   }
 }
 
-func TestEdit_NonExistingIdUsingArgon2idKey(t *testing.T) {
-  vaultPath := prepareArgon2idVault(t)
-  defer os.Remove(vaultPath)
+func TestEdit_NonExistingId(t *testing.T) {
+  entries := initialSecrets()
 
   id, _ := uuid.FromString("2b57a54a-0000-0000-87db-7839d16f0176")
   expectedError := "Secret by specified id not found!"
-  if editedSecret, newSecrets, err := Edit(secrets(t, vaultPath, password()), id, "secret-2-new-name", "secret-2-new-value"); err.Error() != expectedError {
+  if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err.Error() != expectedError {
     t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
   } else if editedSecret != nil {
     t.Fatal(fmt.Sprintf("Expected not to return any edited secrets, but got: %v", editedSecret))
   } else {
-    storage.Write(vaultPath, password(), newSecrets)
+    entries = newSecrets
   }
 
   filter := ""
-  listedSecrets := List(secrets(t, vaultPath, password()), filter)
+  listedSecrets := List(entries, filter)
 
   expectedListedSecrets := `[
 [0da52a01-302d-4e2f-8200-a4d4226699af]
@@ -211,37 +201,12 @@ secret-3-value]`
   }
 }
 
-func prepareArgon2idVault(t *testing.T) string {
-  return prepareVault(t, "vault_test_argon2id_input.json")
-}
-
-func prepareVault(t *testing.T, vaultDataPath string) string {
-  vaultPath, err := ioutil.TempFile("", "test-vault")
-  if err != nil {
-    t.Fatal(err)
+func initialSecrets() []secret.Secret {
+  ids := []string{"0da52a01-302d-4e2f-8200-a4d4226699af", "2b57a54a-c70b-4a81-87db-7839d16f0176", "1f947c00-211c-4216-865e-1ca1fcbce693"}
+  var entries []secret.Secret
+  for i, raw := range ids {
+    id, _ := uuid.FromString(raw)
+    entries = append(entries, secret.Secret{id, fmt.Sprintf("secret-%d-name", i+1), fmt.Sprintf("secret-%d-value", i+1)})
   }
-  vaultPathStr := vaultPath.Name()
-
-  if testVaultData, err := ioutil.ReadFile(vaultDataPath); err != nil {
-    t.Fatal(err)
-  } else {
-    if err := ioutil.WriteFile(vaultPathStr, testVaultData, 0600); err != nil {
-      t.Fatal(err)
-    }
-  }
-
-  return vaultPathStr
-}
-
-func password() []byte {
-  return []byte("secret password")
-}
-
-func secrets(t *testing.T, vaultPath string, password []byte) []secret.Secret {
-  secrets, err := storage.Read(vaultPath, password)
-  if err != nil {
-    t.Fatal(err)
-  }
-
-  return secrets
+  return entries
 }

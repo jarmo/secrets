@@ -17,7 +17,7 @@ func TestVaultReadRejectsOversizeBeforeParsing(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	if _, err := Read(path, []byte("ignored")); err == nil {
+	if _, err := ReadForUser(path, nil); err == nil {
 		t.Fatal("Oversized vault was accepted")
 	}
 }
@@ -33,7 +33,7 @@ func TestVaultRejectsSymlinksAndDoesNotModifyTarget(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Skipf("symlink unsupported: %v", err)
 	}
-	if _, err := Read(link, nil); err == nil {
+	if _, err := ReadForUser(link, nil); err == nil {
 		t.Fatal("Read followed a symlink")
 	}
 	if err := writeVaultFile(link, []byte(`{}`)); err == nil {

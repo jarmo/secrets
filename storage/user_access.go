@@ -10,18 +10,6 @@ import (
 	"github.com/jarmo/secrets/user"
 )
 
-func ListUsers(vaultPath, usersDirectory string, password []byte) ([]crypto.VaultUser, error) {
-	shared, err := loadUserVault(vaultPath)
-	if err != nil {
-		return nil, err
-	}
-	identities, err := loadNamedIdentities(usersDirectory)
-	if err != nil {
-		return nil, err
-	}
-	return crypto.ListSharedUsers(password, shared, identities)
-}
-
 func ListUsersForUser(vaultPath, usersDirectory string, privateKey *ecdh.PrivateKey) ([]crypto.VaultUser, error) {
 	shared, err := loadUserVault(vaultPath)
 	if err != nil {
@@ -32,31 +20,6 @@ func ListUsersForUser(vaultPath, usersDirectory string, privateKey *ecdh.Private
 		return nil, err
 	}
 	return crypto.ListSharedUsersForUser(privateKey, shared, identities)
-}
-
-func RemoveUser(vaultPath, usersDirectory, username string, password []byte) error {
-	if err := requireVault(vaultPath); err != nil {
-		return err
-	}
-	fileLock, err := lock(vaultPath)
-	if err != nil {
-		return err
-	}
-	defer fileLock.Unlock()
-
-	shared, err := loadUserVault(vaultPath)
-	if err != nil {
-		return err
-	}
-	identities, err := loadNamedIdentities(usersDirectory)
-	if err != nil {
-		return err
-	}
-	updated, err := crypto.RemoveSharedIdentity(password, shared, username, identities)
-	if err != nil {
-		return err
-	}
-	return saveRotatedVault(vaultPath, updated)
 }
 
 func RemoveUserForUser(vaultPath, usersDirectory, username string, privateKey *ecdh.PrivateKey) error {
@@ -78,31 +41,6 @@ func RemoveUserForUser(vaultPath, usersDirectory, username string, privateKey *e
 		return err
 	}
 	updated, err := crypto.RemoveSharedIdentityForUser(privateKey, shared, username, identities)
-	if err != nil {
-		return err
-	}
-	return saveRotatedVault(vaultPath, updated)
-}
-
-func RemoveVaultPasswordForUser(vaultPath, usersDirectory string, privateKey *ecdh.PrivateKey) error {
-	if err := requireVault(vaultPath); err != nil {
-		return err
-	}
-	fileLock, err := lock(vaultPath)
-	if err != nil {
-		return err
-	}
-	defer fileLock.Unlock()
-
-	shared, err := loadUserVault(vaultPath)
-	if err != nil {
-		return err
-	}
-	identities, err := loadNamedIdentities(usersDirectory)
-	if err != nil {
-		return err
-	}
-	updated, err := crypto.RemoveSharedPasswordsForUser(privateKey, shared, identities)
 	if err != nil {
 		return err
 	}
