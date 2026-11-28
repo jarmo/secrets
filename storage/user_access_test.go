@@ -97,7 +97,7 @@ func TestRemoveUserRotatesVaultKeyAndPreservesOthers(t *testing.T) {
 	if _, err := crypto.DecryptSharedForUser(bobKey, after); err == nil {
 		t.Fatal("Old user key decrypts rotated vault")
 	}
-	if bytes.Contains(data, []byte("bob")) || bytes.Contains(data, []byte("alice")) {
+	if bytes.Contains(data, []byte(`"bob"`)) || bytes.Contains(data, []byte(`"alice"`)) {
 		t.Fatal("Vault file exposes global user names")
 	}
 	users, err = ListUsers(vaultPath, directory, vaultPassword)

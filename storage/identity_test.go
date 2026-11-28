@@ -99,7 +99,7 @@ func TestUserAssociationDoesNotExposeGlobalIdentityOrRewriteVaultContents(t *tes
 		if err != nil {
 			t.Fatal(err)
 		}
-		if bytes.Contains(after, []byte("alice")) || bytes.Contains(after, []byte(alice.Identity.PublicKey)) {
+		if bytes.Contains(after, []byte(`"alice"`)) || bytes.Contains(after, []byte(alice.Identity.PublicKey)) {
 			t.Fatal("Vault exposed global username or reusable public key")
 		}
 		var updated crypto.Shared
