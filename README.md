@@ -23,8 +23,8 @@ Users must be created and activated before they can access a vault. The CLI can 
 ```sh
 secrets user-create alice
 secrets user-activate alice
-secrets initialize --path /path/to/production.json --alias production
-secrets add "my secret" --alias production
+secrets initialize --vault production
+secrets add "my secret" --vault production
 ```
 
 Enter `alice` when prompted for the vault owner during initialization, and enter her username and password when adding a secret.
@@ -53,6 +53,8 @@ make test
 
 I've used [LastPass](https://www.lastpass.com/) and [mitro](http://www.mitro.co/) in the past to store my secrets, but didn't feel too secure with either of them due to security vulnerabilities and/or one of them being shut down. I've got enough of switching between different managers and decided to write my own. I did write a version of **secrets** in Ruby a few years ago, but decided to give Go a try due to its portability features and here's the result. I've also decided to use a cryptographic library called libsodium, which is secure and has an easy API for avoiding making stupid mistakes.
 
-## User directory configuration
+## Directory configuration
 
-`storage/path` accepts the existing JSON array of `{ "Path", "Alias" }` entries and a new object containing `"UsersDir"` (an absolute account-directory path) and `"Vaults"` (the same array). `UsersDirectory(configPath)` returns an empty string if no override is configured; callers retain their existing defaults. The library writes the new object format on the next vault configuration update, without rewriting files on reads. The CLI and web `--users-dir` flags override this setting.
+`storage/path` reads the optional `config.json` object with absolute `VaultsDir` and `UsersDir` paths. `UsersDirectory(configPath)` returns an empty string if no override is configured; callers retain their default user directory. `VaultsDirectory(configPath)` resolves the configured vault directory or the XDG default. `Vaults` discovers regular visible `.json` files with their names and paths, `VaultNames` returns just their names, `Get` resolves a name to an existing file, `NewVaultPath` resolves a new named vault, and `VaultPaths` provides strict discovery for user destruction. Configuration is never written by the library.
+
+The old array-based configuration and `Vaults` property are no longer accepted. See the [CLI configuration migration guide](https://github.com/jarmo/secrets-cli#migrating-configuration-from-cli-7x--web-2x) for upgrading from CLI 7.x and web 2.x. This changes discovery only, not the encryption format of user-only version-2 vaults.

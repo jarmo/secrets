@@ -7,55 +7,28 @@ import (
 	"testing"
 )
 
-func TestLegacyConfigurationKeepsAliasesAndMigratesOnWrite(t *testing.T) {
+func TestConfiguredDirectories(t *testing.T) {
 	configurationPath := filepath.Join(t.TempDir(), "config.json")
-	original := `[ { "Path": "/vault/one.json", "Alias": "one" } ]`
-	if err := os.WriteFile(configurationPath, []byte(original), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if users, err := UsersDirectory(configurationPath); err != nil || users != "" {
-		t.Fatalf("Legacy user directory: %q, %v", users, err)
-	}
-	if vault, err := Get(configurationPath, "one"); err != nil || vault != "/vault/one.json" {
-		t.Fatalf("Legacy vault: %q, %v", vault, err)
-	}
-	Store(configurationPath, "/vault/two.json", "two")
-	data, err := os.ReadFile(configurationPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var updated struct {
-		Vaults []config
-	}
-	if err := json.Unmarshal(data, &updated); err != nil || len(updated.Vaults) != 2 {
-		t.Fatalf("Legacy migration failed: %s, %v", data, err)
-	}
-	if aliases, err := Aliases(configurationPath); err != nil || len(aliases) != 2 {
-		t.Fatalf("Aliases after migration: %v, %v", aliases, err)
-	}
-}
-
-func TestConfiguredUsersDirectoryIsPreservedOnVaultStore(t *testing.T) {
-	configurationPath := filepath.Join(t.TempDir(), "config.json")
-	usersDirectory := filepath.Join(t.TempDir(), "dropbox", "users")
-	data, err := json.Marshal(struct {
-		UsersDir string
-		Vaults   []config
-	}{usersDirectory, []config{{Path: "/vault/one.json", Alias: "one"}}})
+	usersDirectory := filepath.Join(t.TempDir(), "users")
+	vaultsDirectory := t.TempDir()
+	data, err := json.Marshal(map[string]string{"UsersDir": usersDirectory, "VaultsDir": vaultsDirectory})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(configurationPath, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 2; i++ {
-		if actual, err := UsersDirectory(configurationPath); err != nil || actual != usersDirectory {
-			t.Fatalf("Configured users directory: %q, %v", actual, err)
-		}
-		Store(configurationPath, "/vault/another.json", "another")
+	if actual, err := UsersDirectory(configurationPath); err != nil || actual != usersDirectory {
+		t.Fatalf("Configured users directory: %q, %v", actual, err)
 	}
-	if vault, err := Get(configurationPath, "one"); err != nil || vault != "/vault/one.json" {
-		t.Fatalf("Original vault changed: %q, %v", vault, err)
+	if actual, err := VaultsDirectory(configurationPath); err != nil || actual != vaultsDirectory {
+		t.Fatalf("Configured vaults directory: %q, %v", actual, err)
+	}
+	if actual, err := NewVaultPath(configurationPath, "new"); err != nil || actual != filepath.Join(vaultsDirectory, "new.json") {
+		t.Fatalf("New vault path: %q, %v", actual, err)
+	}
+	if actual, err := os.ReadFile(configurationPath); err != nil || string(actual) != string(data) {
+		t.Fatalf("Configuration changed: %s, %v", actual, err)
 	}
 }
 
@@ -68,8 +41,15 @@ func TestMissingConfigHasNoConfiguredUsersDirectory(t *testing.T) {
 
 func TestUsersDirectoryRejectsInvalidConfigurations(t *testing.T) {
 	for _, contents := range []string{
-		`{"UsersDir":"relative/users", "Vaults":[]}`,
-		`{"UsersDir":42,"Vaults":[]}`,
+		`{"UsersDir":"relative/users"}`,
+		`{"VaultsDir":"relative/vaults"}`,
+		`{"UsersDir":42}`,
+		`{"VaultsDir":null}`,
+		`{"VaultsDir":"/one","VaultsDir":"/two"}`,
+		`{"vaultsDir":"/one"}`,
+		`{"VaultsDir":"/one"} {}`,
+		`[{"Path":"/vault/one.json","Alias":"one"}]`,
+		`{"UsersDir":"/tmp/accounts","Vaults":[]}`,
 		`{"UsersDir":"/tmp/accounts","Vaults":"not-an-array"}`,
 		`{"UsersDir":`,
 		`null`,
