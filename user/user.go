@@ -2,6 +2,8 @@ package user
 
 import (
 	"crypto/ecdh"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"regexp"
 
@@ -68,4 +70,11 @@ func (user User) ChangePassword(currentPassword, newPassword []byte) (User, erro
 	}
 	user.Identity = identity
 	return user, nil
+}
+
+// Fingerprint changes whenever the password-encrypted account record changes.
+// User contains only JSON-serializable fields; passkey sidecars are excluded.
+func (user User) Fingerprint() [sha256.Size]byte {
+	data, _ := json.Marshal(user)
+	return sha256.Sum256(data)
 }

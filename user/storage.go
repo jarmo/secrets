@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/jarmo/secrets/internal/securefile"
+	"github.com/juju/fslock"
 )
 
 const maxUserFileSize = 16 * 1024
@@ -60,6 +61,11 @@ func Authenticate(directory, username string, password []byte) (User, *ecdh.Priv
 }
 
 func ChangePassword(directory, username string, currentPassword, newPassword []byte) error {
+	lock, err := lockAccount(directory, username)
+	if err != nil {
+		return err
+	}
+	defer lock.Unlock()
 	user, err := Load(directory, username)
 	if err != nil {
 		return err
@@ -137,7 +143,25 @@ func writeExclusiveFile(path string, data []byte) error {
 	return securefile.WriteExclusive(path, data, mode, true)
 }
 
+// Password changes, destruction and passkey updates use the same stable
+// account lock. It contains no credentials and need not be synchronized.
+func lockAccount(directory, username string) (*fslock.Lock, error) {
+	if err := ValidateUsername(username); err != nil {
+		return nil, err
+	}
+	mode, err := accountFileMode(directory)
+	if err != nil {
+		return nil, err
+	}
+	return securefile.Lock(userPath(directory, username), mode, "Account")
+}
+
 func Destroy(directory, username string) error {
+	lock, err := lockAccount(directory, username)
+	if err != nil {
+		return err
+	}
+	defer lock.Unlock()
 	if _, err := Load(directory, username); err != nil {
 		return err
 	}

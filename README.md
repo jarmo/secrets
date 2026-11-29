@@ -37,6 +37,10 @@ Security depends on the cryptography, the host and filesystem permissions, and h
 
 For setups with separate web and synchronization service accounts, group access must be explicitly enabled using a **trusted** Unix group. Set the `users/` directory to mode `2770` (setgid, owner/group access only), and account and pending JSON files to `0660`. By default, the library still creates private `0700`/`0600` accounts. World-accessible account files and shared directories without setgid remain rejected. Existing encrypted vault files retain their group read/write permissions across atomic updates, but new vaults default to `0600`. Keep `.lock` files local: they are intentionally persistent filesystem locks and should be ignored by synchronization tools.
 
+## Optional web passkeys
+
+WebAuthn PRF passkeys can independently unlock an existing account identity without changing the account JSON format or vault encryption. The library stores encrypted private-key wrappers and credential metadata in a separate `passkeys/` directory under the user directory; password-based CLI access and backups do not depend on this directory. Passkey enrollment and removal require the current password. Passkeys cannot reset a forgotten password, and there is no offline recovery mechanism. See the [web documentation](https://github.com/jarmo/secrets-web#passkeys) for setup, reminders and synchronization considerations.
+
 ## Legacy vaults
 
 Legacy password-only vaults are no longer supported. If you still use them, stay on the latest [secrets-cli 7.x](https://github.com/jarmo/secrets-cli/releases) and [secrets-web 2.x](https://github.com/jarmo/secrets-web/releases). Back up and migrate all legacy vaults to user-only access with CLI 7.x before upgrading to CLI 8.x or web 3.x. See the [7.x migration guide](https://github.com/jarmo/secrets-cli/blob/v7.1.1/README.md#migrating-legacy-vaults). Existing user-only version-2 vaults do not need migration.
