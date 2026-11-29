@@ -12,10 +12,7 @@ import (
 // parsing or password-based key derivation. The limit includes base64 overhead.
 const maxVaultFileSize int64 = 64 << 20
 
-// readVaultFile rejects symlinks and non-regular files, and checks the opened
-// descriptor against the path inspected before opening it. This prevents
-// following a swapped symlink between Lstat and Open.
-func readVaultFile(path string) ([]byte, error) {
+func inspectVaultFile(path string) (os.FileInfo, error) {
 	before, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -25,6 +22,17 @@ func readVaultFile(path string) ([]byte, error) {
 	}
 	if before.Size() > maxVaultFileSize {
 		return nil, fmt.Errorf("Vault exceeds maximum size of %d bytes", maxVaultFileSize)
+	}
+	return before, nil
+}
+
+// readVaultFile rejects symlinks and non-regular files, and checks the opened
+// descriptor against the path inspected before opening it. This prevents
+// following a swapped symlink between Lstat and Open.
+func readVaultFile(path string) ([]byte, error) {
+	before, err := inspectVaultFile(path)
+	if err != nil {
+		return nil, err
 	}
 	file, err := os.Open(path)
 	if err != nil {

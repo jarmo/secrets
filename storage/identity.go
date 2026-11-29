@@ -9,24 +9,9 @@ import (
 )
 
 func AssociateUserForUser(path string, privateKey *ecdh.PrivateKey, identity crypto.Identity) error {
-	if err := requireVault(path); err != nil {
-		return err
-	}
-	fileLock, err := lock(path)
-	if err != nil {
-		return err
-	}
-	defer fileLock.Unlock()
-
-	shared, err := loadUserVault(path)
-	if err != nil {
-		return err
-	}
-	updated, err := crypto.AssociateIdentityForUser(privateKey, shared, identity)
-	if err != nil {
-		return err
-	}
-	return saveVault(path, updated)
+	return updateVault(path, func(shared crypto.Shared) (crypto.Shared, error) {
+		return crypto.AssociateIdentityForUser(privateKey, shared, identity)
+	})
 }
 
 func CanAccessForUser(path string, privateKey *ecdh.PrivateKey) error {
@@ -45,8 +30,20 @@ func ReadForUser(path string, privateKey *ecdh.PrivateKey) ([]secret.Secret, err
 	return crypto.DecryptSharedForUser(privateKey, shared)
 }
 
+// WriteForUser replaces all secrets. Use AddSecret, EditSecret or DeleteSecret
+// for incremental changes, so a stale snapshot cannot overwrite other updates.
 func WriteForUser(path string, privateKey *ecdh.PrivateKey, secrets []secret.Secret) error {
-	if err := requireVault(path); err != nil {
+	return updateVault(path, func(shared crypto.Shared) (crypto.Shared, error) {
+		return crypto.ReencryptSharedForUser(privateKey, shared, secrets)
+	})
+}
+
+// updateVault holds the sidecar lock from before the authoritative read until
+// after the atomic replacement. Do not prompt for input inside the update.
+func updateVault(path string, update func(crypto.Shared) (crypto.Shared, error)) error {
+	// Inspect only metadata before locking. Reading ciphertext here could race
+	// with an atomic rename by another writer; loadUserVault validates it below.
+	if _, err := inspectVaultFile(path); err != nil {
 		return err
 	}
 	fileLock, err := lock(path)
@@ -59,7 +56,7 @@ func WriteForUser(path string, privateKey *ecdh.PrivateKey, secrets []secret.Sec
 	if err != nil {
 		return err
 	}
-	updated, err := crypto.ReencryptSharedForUser(privateKey, shared, secrets)
+	updated, err := update(shared)
 	if err != nil {
 		return err
 	}
@@ -80,11 +77,6 @@ func loadUserVault(path string) (crypto.Shared, error) {
 		return crypto.Shared{}, err
 	}
 	return shared, nil
-}
-
-func requireVault(path string) error {
-	_, err := readVaultFile(path)
-	return err
 }
 
 func saveVault(path string, shared crypto.Shared) error {

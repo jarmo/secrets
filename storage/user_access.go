@@ -2,7 +2,6 @@ package storage
 
 import (
 	"crypto/ecdh"
-	"encoding/json"
 	"os"
 	"strings"
 
@@ -23,28 +22,13 @@ func ListUsersForUser(vaultPath, usersDirectory string, privateKey *ecdh.Private
 }
 
 func RemoveUserForUser(vaultPath, usersDirectory, username string, privateKey *ecdh.PrivateKey) error {
-	if err := requireVault(vaultPath); err != nil {
-		return err
-	}
-	fileLock, err := lock(vaultPath)
-	if err != nil {
-		return err
-	}
-	defer fileLock.Unlock()
-
-	shared, err := loadUserVault(vaultPath)
-	if err != nil {
-		return err
-	}
-	identities, err := loadNamedIdentities(usersDirectory)
-	if err != nil {
-		return err
-	}
-	updated, err := crypto.RemoveSharedIdentityForUser(privateKey, shared, username, identities)
-	if err != nil {
-		return err
-	}
-	return saveRotatedVault(vaultPath, updated)
+	return updateVault(vaultPath, func(shared crypto.Shared) (crypto.Shared, error) {
+		identities, err := loadNamedIdentities(usersDirectory)
+		if err != nil {
+			return crypto.Shared{}, err
+		}
+		return crypto.RemoveSharedIdentityForUser(privateKey, shared, username, identities)
+	})
 }
 
 func loadNamedIdentities(directory string) ([]crypto.NamedIdentity, error) {
@@ -68,12 +52,4 @@ func loadNamedIdentities(directory string) ([]crypto.NamedIdentity, error) {
 		identities = append(identities, crypto.NamedIdentity{Username: username, Identity: record.Identity})
 	}
 	return identities, nil
-}
-
-func saveRotatedVault(path string, shared crypto.Shared) error {
-	data, err := json.MarshalIndent(shared, "", "  ")
-	if err != nil {
-		return err
-	}
-	return writeVaultFile(path, data)
 }

@@ -84,12 +84,25 @@ func DecryptSharedForUser(privateKey *ecdh.PrivateKey, shared Shared) ([]secret.
 }
 
 func ReencryptSharedForUser(privateKey *ecdh.PrivateKey, shared Shared, secrets []secret.Secret) (Shared, error) {
+	return UpdateSharedForUser(privateKey, shared, func([]secret.Secret) ([]secret.Secret, error) {
+		return secrets, nil
+	})
+}
+
+// UpdateSharedForUser authenticates and decrypts the existing contents before
+// applying an update. The caller must serialize access to persistent storage.
+func UpdateSharedForUser(privateKey *ecdh.PrivateKey, shared Shared, update func([]secret.Secret) ([]secret.Secret, error)) (Shared, error) {
 	vaultKey, err := unlockIdentity(privateKey, shared)
 	if err != nil {
 		return Shared{}, err
 	}
 	defer wipeShared(vaultKey[:])
-	if _, err := decryptSharedData(&vaultKey, shared); err != nil {
+	secrets, err := decryptSharedData(&vaultKey, shared)
+	if err != nil {
+		return Shared{}, err
+	}
+	secrets, err = update(secrets)
+	if err != nil {
 		return Shared{}, err
 	}
 	shared.Data, shared.Nonce, err = encryptSharedData(&vaultKey, secrets)
