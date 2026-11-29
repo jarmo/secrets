@@ -21,13 +21,17 @@ type configuration struct {
 
 // UsersDirectory returns the configured account directory, or an empty string
 // when the setting (or configuration file) is absent. Callers supply the
-// existing per-application default in that case.
+// default in that case. An empty configuration path selects the XDG default.
 func UsersDirectory(configurationPath string) (string, error) {
 	conf, err := readConfiguration(configurationPath)
 	return conf.UsersDir, err
 }
 
 func readConfiguration(configurationPath string) (configuration, error) {
+	configurationPath, err := ResolveConfigurationPath(configurationPath)
+	if err != nil {
+		return configuration{}, err
+	}
 	conf, err := loadConfiguration(configurationPath)
 	if os.IsNotExist(err) {
 		return configuration{}, nil
@@ -49,18 +53,11 @@ func vaultsDirectory(configurationPath string) (string, bool, error) {
 	if conf.VaultsDir != "" {
 		return filepath.Clean(conf.VaultsDir), false, nil
 	}
-	configHome := os.Getenv("XDG_CONFIG_HOME")
-	if configHome == "" {
-		home := os.Getenv("HOME")
-		if home == "" {
-			home = os.Getenv("USERPROFILE")
-		}
-		if home == "" {
-			return "", false, errors.New("cannot determine secrets configuration directory")
-		}
-		configHome = filepath.Join(home, ".config")
+	directory, err := defaultConfigurationDirectory()
+	if err != nil {
+		return "", false, err
 	}
-	return filepath.Join(configHome, "secrets", "vaults"), true, nil
+	return filepath.Join(directory, "vaults"), true, nil
 }
 
 func validVaultName(name string) bool {
