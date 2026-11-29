@@ -2,8 +2,6 @@ package storage
 
 import (
 	"crypto/ecdh"
-	"os"
-	"strings"
 
 	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/user"
@@ -32,24 +30,13 @@ func RemoveUserForUser(vaultPath, usersDirectory, username string, privateKey *e
 }
 
 func loadNamedIdentities(directory string) ([]crypto.NamedIdentity, error) {
-	entries, err := os.ReadDir(directory)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
+	accounts, err := user.LoadAll(directory)
 	if err != nil {
 		return nil, err
 	}
-	identities := make([]crypto.NamedIdentity, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") || strings.HasSuffix(entry.Name(), ".pending.json") {
-			continue
-		}
-		username := strings.TrimSuffix(entry.Name(), ".json")
-		record, err := user.Load(directory, username)
-		if err != nil {
-			return nil, err
-		}
-		identities = append(identities, crypto.NamedIdentity{Username: username, Identity: record.Identity})
+	identities := make([]crypto.NamedIdentity, 0, len(accounts))
+	for _, account := range accounts {
+		identities = append(identities, crypto.NamedIdentity{Username: account.Username, Identity: account.Identity})
 	}
 	return identities, nil
 }

@@ -126,3 +126,49 @@ func TestUserManagementRejectsUnauthorizedIdentityWithoutChanges(t *testing.T) {
 		t.Fatalf("Unauthorized operation modified vault: %v", err)
 	}
 }
+
+func TestUserManagementRejectsInvalidAccountDuringDiscovery(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
+	for _, name := range []string{"alice", "bob"} {
+		if err := user.Register(directory, name, []byte("unique-password")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alice, key, err := user.Authenticate(directory, "alice", []byte("unique-password"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob, err := user.Load(directory, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vaultPath := filepath.Join(t.TempDir(), "vault.json")
+	if err := InitializeForUser(vaultPath, alice.Identity); err != nil {
+		t.Fatal(err)
+	}
+	if err := AssociateUserForUser(vaultPath, key, bob.Identity); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(vaultPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "broken.json"), []byte("bad"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ListUsersForUser(vaultPath, directory, key); err == nil {
+		t.Fatal("Invalid account ignored during listing")
+	}
+	if err := RemoveUserForUser(vaultPath, directory, "bob", key); err == nil {
+		t.Fatal("Invalid account ignored during revocation")
+	}
+	if err := DestroyUser([]string{vaultPath}, directory, "bob", key); err == nil {
+		t.Fatal("Invalid account ignored during destruction")
+	}
+	if data, err := os.ReadFile(vaultPath); err != nil || !bytes.Equal(original, data) {
+		t.Fatalf("Failed operation modified vault: %v", err)
+	}
+	if _, err := user.Load(directory, "bob"); err != nil {
+		t.Fatalf("Failed destruction removed account: %v", err)
+	}
+}

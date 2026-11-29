@@ -28,8 +28,8 @@ func Register(directory, username string, password []byte) error {
 }
 
 func Load(directory, username string) (User, error) {
-	if !validUsername.MatchString(username) {
-		return User{}, errors.New("Invalid user username")
+	if err := ValidateUsername(username); err != nil {
+		return User{}, err
 	}
 	allowedMode, err := accountFileMode(directory)
 	if err != nil {
@@ -125,7 +125,7 @@ func ChangePassword(directory, username string, currentPassword, newPassword []b
 }
 
 func userPath(directory, username string) string {
-	return filepath.Join(directory, username+".json")
+	return filepath.Join(directory, username+userFileSuffix)
 }
 
 func ensurePrivateDirectory(directory string) error {

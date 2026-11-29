@@ -16,9 +16,17 @@ type User struct {
 
 var validUsername = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
-func New(username string, password []byte) (User, error) {
+// ValidateUsername checks the username format used by all account operations.
+func ValidateUsername(username string) error {
 	if !validUsername.MatchString(username) {
-		return User{}, errors.New("Invalid user username")
+		return errors.New("Invalid user username")
+	}
+	return nil
+}
+
+func New(username string, password []byte) (User, error) {
+	if err := ValidateUsername(username); err != nil {
+		return User{}, err
 	}
 	if err := ValidatePassword(password); err != nil {
 		return User{}, err
@@ -31,7 +39,7 @@ func New(username string, password []byte) (User, error) {
 }
 
 func (user User) Validate() error {
-	if user.Version != 1 || !validUsername.MatchString(user.Username) {
+	if user.Version != 1 || ValidateUsername(user.Username) != nil {
 		return errors.New("Invalid user record")
 	}
 	return crypto.ValidateIdentity(user.Identity)

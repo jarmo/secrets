@@ -26,8 +26,8 @@ type pendingUser struct {
 }
 
 func CreatePending(directory, username string) (string, time.Time, error) {
-	if !validUsername.MatchString(username) {
-		return "", time.Time{}, errors.New("Invalid user username")
+	if err := ValidateUsername(username); err != nil {
+		return "", time.Time{}, err
 	}
 	if err := ensurePrivateDirectory(directory); err != nil {
 		return "", time.Time{}, err
@@ -102,8 +102,8 @@ func Activate(directory, username, setupCode string, password []byte) error {
 }
 
 func loadPending(directory, username string) (pendingUser, error) {
-	if !validUsername.MatchString(username) {
-		return pendingUser{}, errors.New("Invalid user username")
+	if err := ValidateUsername(username); err != nil {
+		return pendingUser{}, err
 	}
 	allowedMode, err := accountFileMode(directory)
 	if err != nil {
@@ -150,5 +150,5 @@ func loadPending(directory, username string) (pendingUser, error) {
 }
 
 func pendingUserPath(directory, username string) string {
-	return filepath.Join(directory, username+".pending.json")
+	return filepath.Join(directory, username+pendingFileSuffix)
 }
