@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/jarmo/secrets/internal/securefile"
 )
 
 const maxUserFileSize = 16 * 1024
@@ -31,36 +32,10 @@ func Load(directory, username string) (User, error) {
 	if err := ValidateUsername(username); err != nil {
 		return User{}, err
 	}
-	allowedMode, err := accountFileMode(directory)
+	data, err := readAccountFile(directory, userPath(directory, username), maxUserFileSize,
+		errors.New("Invalid user file"), errors.New("User file changed or is too large"))
 	if err != nil {
 		return User{}, err
-	}
-	path := userPath(directory, username)
-	info, err := os.Lstat(path)
-	if err != nil {
-		return User{}, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm() &^ allowedMode != 0 || info.Size() > maxUserFileSize {
-		return User{}, errors.New("Invalid user file")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return User{}, err
-	}
-	defer file.Close()
-	opened, err := file.Stat()
-	if err != nil {
-		return User{}, err
-	}
-	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) || opened.Size() > maxUserFileSize {
-		return User{}, errors.New("User file changed or is too large")
-	}
-	data, err := io.ReadAll(io.LimitReader(file, maxUserFileSize+1))
-	if err != nil {
-		return User{}, err
-	}
-	if len(data) > maxUserFileSize {
-		return User{}, errors.New("Invalid user file")
 	}
 	var user User
 	if err := json.Unmarshal(data, &user); err != nil {
@@ -101,27 +76,7 @@ func ChangePassword(directory, username string, currentPassword, newPassword []b
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(directory, ".user-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	if err := file.Chmod(mode); err != nil {
-		file.Close()
-		return err
-	}
-	if _, err := file.Write(data); err != nil {
-		file.Close()
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		file.Close()
-		return err
-	}
-	if err := file.Close(); err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), userPath(directory, username))
+	return securefile.Replace(userPath(directory, username), data, mode, ".user-*")
 }
 
 func userPath(directory, username string) string {
@@ -160,35 +115,26 @@ func accountFileMode(directory string) (os.FileMode, error) {
 	return 0660, nil
 }
 
+func readAccountFile(directory, path string, maxSize int64, invalidFile, changedFile error) ([]byte, error) {
+	allowedMode, err := accountFileMode(directory)
+	if err != nil {
+		return nil, err
+	}
+	policy := securefile.ReadPolicy{
+		MaxSize:     maxSize,
+		AllowedMode: allowedMode,
+		InvalidFile: invalidFile,
+		ChangedFile: changedFile,
+	}
+	return policy.Read(path)
+}
+
 func writeExclusiveFile(path string, data []byte) error {
 	mode, err := accountFileMode(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-	if err != nil {
-		return err
-	}
-	if err := file.Chmod(mode); err != nil {
-		file.Close()
-		os.Remove(file.Name())
-		return err
-	}
-	if _, err := file.Write(data); err != nil {
-		file.Close()
-		os.Remove(file.Name())
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		file.Close()
-		os.Remove(file.Name())
-		return err
-	}
-	if err := file.Close(); err != nil {
-		os.Remove(file.Name())
-		return err
-	}
-	return nil
+	return securefile.WriteExclusive(path, data, mode, true)
 }
 
 func Destroy(directory, username string) error {

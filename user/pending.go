@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -105,36 +104,10 @@ func loadPending(directory, username string) (pendingUser, error) {
 	if err := ValidateUsername(username); err != nil {
 		return pendingUser{}, err
 	}
-	allowedMode, err := accountFileMode(directory)
+	data, err := readAccountFile(directory, pendingUserPath(directory, username), maxPendingFileSize,
+		errors.New("Invalid user setup file"), errors.New("User setup file changed or is too large"))
 	if err != nil {
 		return pendingUser{}, err
-	}
-	path := pendingUserPath(directory, username)
-	info, err := os.Lstat(path)
-	if err != nil {
-		return pendingUser{}, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm() &^ allowedMode != 0 || info.Size() > maxPendingFileSize {
-		return pendingUser{}, errors.New("Invalid user setup file")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return pendingUser{}, err
-	}
-	defer file.Close()
-	opened, err := file.Stat()
-	if err != nil {
-		return pendingUser{}, err
-	}
-	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) || opened.Size() > maxPendingFileSize {
-		return pendingUser{}, errors.New("User setup file changed or is too large")
-	}
-	data, err := io.ReadAll(io.LimitReader(file, maxPendingFileSize+1))
-	if err != nil {
-		return pendingUser{}, err
-	}
-	if len(data) > maxPendingFileSize {
-		return pendingUser{}, errors.New("Invalid user setup file")
 	}
 	var pending pendingUser
 	if err := json.Unmarshal(data, &pending); err != nil {

@@ -10,6 +10,8 @@ import (
 	"sort"
 	"fmt"
 	"io"
+
+	"github.com/jarmo/secrets/internal/securefile"
 )
 
 const maxConfigurationSize int64 = 1 << 20
@@ -243,31 +245,16 @@ func (source VaultSource) discover(strict bool) ([]VaultFile, error) {
 }
 
 func loadConfiguration(path string) (configuration, error) {
-	before, err := os.Lstat(path)
+	policy := securefile.ReadPolicy{
+		MaxSize:       maxConfigurationSize,
+		AllowedMode:   0777,
+		InvalidFile:   errors.New("Invalid vault configuration file"),
+		ChangedFile:   errors.New("Vault configuration file changed or is too large"),
+		OversizedRead: fmt.Errorf("Vault configuration exceeds %d bytes", maxConfigurationSize),
+	}
+	data, err := policy.Read(path)
 	if err != nil {
 		return configuration{}, err
-	}
-	if !before.Mode().IsRegular() || before.Size() > maxConfigurationSize {
-		return configuration{}, errors.New("Invalid vault configuration file")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return configuration{}, err
-	}
-	defer file.Close()
-	opened, err := file.Stat()
-	if err != nil {
-		return configuration{}, err
-	}
-	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) || opened.Size() > maxConfigurationSize {
-		return configuration{}, errors.New("Vault configuration file changed or is too large")
-	}
-	data, err := io.ReadAll(io.LimitReader(file, maxConfigurationSize+1))
-	if err != nil {
-		return configuration{}, err
-	}
-	if int64(len(data)) > maxConfigurationSize {
-		return configuration{}, fmt.Errorf("Vault configuration exceeds %d bytes", maxConfigurationSize)
 	}
 	data = bytes.TrimSpace(data)
 	var conf configuration
