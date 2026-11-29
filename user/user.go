@@ -48,6 +48,9 @@ func (user User) ChangePassword(currentPassword, newPassword []byte) (User, erro
 	if err := ValidatePassword(newPassword); err != nil {
 		return User{}, err
 	}
+	if err := validatePasswordDifference(currentPassword, newPassword); err != nil {
+		return User{}, err
+	}
 	if err := user.Validate(); err != nil {
 		return User{}, err
 	}

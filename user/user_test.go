@@ -3,6 +3,7 @@ package user
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,6 +70,15 @@ func TestUserPasswordChangePreservesIdentity(t *testing.T) {
 	originalFile, err := os.ReadFile(filepath.Join(directory, "bob.json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := before.ChangePassword([]byte("old-password"), []byte("old-password")); !errors.Is(err, ErrPasswordUnchanged) {
+		t.Fatalf("Unchanged password accepted by User.ChangePassword: %v", err)
+	}
+	if err := ChangePassword(directory, "bob", []byte("old-password"), []byte("old-password")); !errors.Is(err, ErrPasswordUnchanged) {
+		t.Fatalf("Unchanged password accepted by ChangePassword: %v", err)
+	}
+	if unchangedFile, err := os.ReadFile(filepath.Join(directory, "bob.json")); err != nil || !bytes.Equal(originalFile, unchangedFile) {
+		t.Fatalf("Unchanged password modified the account: %v", err)
 	}
 	if err := ChangePassword(directory, "bob", []byte("wrong"), []byte("new-password")); err == nil {
 		t.Fatal("Password change accepted an incorrect current password")
