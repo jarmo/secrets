@@ -7,6 +7,16 @@ import (
 	"github.com/jarmo/secrets/user"
 )
 
+// AssociateUsername grants an active account access using its public identity.
+// The acting key must already have access; the target's password is not needed.
+func AssociateUsername(vaultPath string, privateKey *ecdh.PrivateKey, usersDirectory, username string) error {
+	record, err := user.Load(usersDirectory, username)
+	if err != nil {
+		return err
+	}
+	return AssociateUserForUser(vaultPath, privateKey, record.Identity)
+}
+
 func ListUsersForUser(vaultPath, usersDirectory string, privateKey *ecdh.PrivateKey) ([]crypto.VaultUser, error) {
 	shared, err := loadUserVault(vaultPath)
 	if err != nil {
