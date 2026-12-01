@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
 
 	"github.com/jarmo/secrets/crypto"
 )
@@ -20,6 +21,9 @@ var validUsername = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
 // ValidateUsername checks the username format used by all account operations.
 func ValidateUsername(username string) error {
+	if strings.HasSuffix(username, ".pending") {
+		return errors.New("Usernames ending in .pending are reserved; existing accounts require migration")
+	}
 	if !validUsername.MatchString(username) {
 		return errors.New("Invalid user username")
 	}

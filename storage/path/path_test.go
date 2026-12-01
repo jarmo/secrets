@@ -155,3 +155,13 @@ func TestVaultSourceDirectoryOverride(t *testing.T) {
     }
   }
 }
+
+func TestConfigurationRejectsWritablePermissions(t *testing.T) {
+ file := filepath.Join(t.TempDir(), "config.json")
+ if err := os.WriteFile(file, []byte(`{}`), 0600); err != nil { t.Fatal(err) }
+ for _, mode := range []os.FileMode{0600, 0644, 0664, 0666, 0620, 0602} {
+  if err := os.Chmod(file, mode); err != nil { t.Fatal(err) }
+  if info, err := os.Stat(file); err != nil || info.Mode().Perm() != mode { t.Skip("Filesystem does not support POSIX permissions") }
+  if _, err := loadConfiguration(file); (err != nil) != (mode&0022 != 0) { t.Fatalf("Mode %o: %v", mode, err) }
+ }
+}

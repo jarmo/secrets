@@ -37,9 +37,15 @@ Security depends on the cryptography, the host and filesystem permissions, and h
 
 For setups with separate web and synchronization service accounts, group access must be explicitly enabled using a **trusted** Unix group. Set the `users/` directory to mode `2770` (setgid, owner/group access only), and account and pending JSON files to `0660`. By default, the library still creates private `0700`/`0600` accounts. World-accessible account files and shared directories without setgid remain rejected. Existing encrypted vault files retain their group read/write permissions across atomic updates, but new vaults default to `0600`. Keep `.lock` files local: they are intentionally persistent filesystem locks and should be ignored by synchronization tools.
 
+Configuration files must not be writable by group or others (for example, `0644` or `0600`). Usernames ending in `.pending` are reserved. Before upgrading, migrate any such existing account: stop synchronization and use the previous client in an isolated, trusted environment to create a replacement account, copy its secrets into replacement vaults, and arrange new sharing as necessary. Do not merely rename the account JSON file. Verify access before retiring the old account and vaults.
+
 ## Optional web passkeys
 
 WebAuthn PRF passkeys can independently unlock an existing account identity without changing the account JSON format or vault encryption. The library stores encrypted private-key wrappers and credential metadata in a separate `passkeys/` directory under the user directory; password-based CLI access and backups do not depend on this directory. Passkey enrollment and removal require the current password. Passkeys cannot reset a forgotten password, and there is no offline recovery mechanism. See the [web documentation](https://github.com/jarmo/secrets-web#passkeys) for setup, reminders and synchronization considerations.
+
+**Password changes revoke all enrolled passkeys** for the current account record, across all origins. This applies to CLI and web. Existing pre-hardening passkeys must be enrolled again once after upgrading; ensure password access before upgrading all web instances. New passkey sidecars are scoped to both the origin/identity handle and account fingerprint, and old sidecars are ignored. Remove obsolete sidecars only after confirming current password/passkey access.
+
+A password change does not rotate the X25519 identity or vault keys. Someone who already copied the private key, an old account file with its password, or a usable old passkey wrapper and PRF result may retain access. Restoring an old account file and its sidecars can restore old credentials. Treat storage/sync write access as trusted, and rotate exposed secrets after compromise.
 
 ## Legacy vaults
 

@@ -11,12 +11,12 @@ import (
 )
 
 func TestValidateUsername(t *testing.T) {
-	for _, name := range []string{"a", "0", "a.b_c-d", strings.Repeat("a", 64)} {
+	for _, name := range []string{"a", "0", "a.b_c-d", "a.pending.test", strings.Repeat("a", 64)} {
 		if err := ValidateUsername(name); err != nil {
 			t.Fatalf("Rejected %q: %v", name, err)
 		}
 	}
-	for _, name := range []string{"", ".alice", "-alice", "Alice", "../alice", "a/b", "a\\b", "a\n", "ä", strings.Repeat("a", 65)} {
+	for _, name := range []string{"", ".alice", "alice.pending", "-alice", "Alice", "../alice", "a/b", "a\\b", "a\n", "ä", strings.Repeat("a", 65)} {
 		if err := ValidateUsername(name); err == nil {
 			t.Fatalf("Accepted %q", name)
 		}
@@ -25,7 +25,7 @@ func TestValidateUsername(t *testing.T) {
 
 func TestAccountDiscovery(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
-	for _, name := range []string{"zeta", "a-b", "a"} {
+	for _, name := range []string{"zeta", "a-b", "a", "a.b"} {
 		if err := Register(directory, name, []byte("unique-password")); err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +58,7 @@ func TestAccountDiscovery(t *testing.T) {
 	if names, err := ListPending(directory); err != nil || !reflect.DeepEqual(names, []string{"another", "waiting"}) {
 		t.Fatalf("Unexpected pending names: %v, %v", names, err)
 	}
-	want := []string{"a", "a-b", "zeta"}
+	want := []string{"a", "a-b", "a.b", "zeta"}
 	if names, err := List(directory); err != nil || !reflect.DeepEqual(names, want) {
 		t.Fatalf("Unexpected active names: %v, %v", names, err)
 	}
@@ -120,5 +120,22 @@ func TestDiscoveryDirectory(t *testing.T) {
 	}
 	if _, err := LoadAll(directory); err == nil {
 		t.Fatal("Unsafe directory accepted by strict discovery")
+	}
+}
+
+func TestReservedPendingUsernameCannotBeCreated(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "users")
+	password := []byte("valid test password")
+	if _, _, err := CreatePending(directory, "alice.pending"); err == nil {
+		t.Fatal("Reserved pending username accepted")
+	}
+	if err := Register(directory, "alice.pending", password); err == nil {
+		t.Fatal("Reserved account username accepted")
+	}
+	if _, _, err := CreatePending(directory, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(directory, "alice.pending"); err == nil || !strings.Contains(err.Error(), "reserved") {
+		t.Fatalf("Missing migration error: %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package user
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -99,6 +100,26 @@ func TestPasskeysSeparateAndBoundToIdentity(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatalf("Unexpected file mode: %v", err)
 	}
+	// Legacy files used the stable handle alone and record version 1.
+	legacyFile := filepath.Join(directory, "passkeys", hex.EncodeToString(store.Handle(account))+".json")
+	legacyRecords := loaded
+	legacyRecords.Version = 1
+	legacyData, err := json.Marshal(legacyRecords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyFile, legacyData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := store.Load(account); err != nil || len(old.Keys) != 0 {
+		t.Fatal("Legacy records were loaded", err)
+	}
+	if err := os.WriteFile(file, data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := ChangePassword(directory, "alice", password, []byte("new secure password 456")); err != nil {
 		t.Fatal(err)
 	}
@@ -106,11 +127,24 @@ func TestPasskeysSeparateAndBoundToIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if records, err := store.Load(changed); err != nil || len(records.Keys) != 1 || !records.PasswordReminder(changed, time.Now()) {
-		t.Fatal("Password change did not preserve passkey and request new verification")
+	if records, err := store.Load(changed); err != nil || len(records.Keys) != 0 {
+		t.Fatal("Password change did not revoke passkeys")
 	}
-	if unlocked, err := store.Unlock(changed, key, prf); err != nil || !unlocked.Equal(private) {
-		t.Fatalf("Password change broke passkey: %v", err)
+	if _, err := store.Unlock(changed, key, prf); err == nil {
+		t.Fatal("Old passkey unlocked changed account")
+	}
+	// Restoring the previous wrapper at the new location cannot unlock it.
+	changedFile, _, err := store.location(changed, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(changedFile, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := store.Load(changed); err != nil {
+		t.Fatal(err)
+	} else if _, err := store.Unlock(changed, restored.Keys[0], prf); err == nil {
+		t.Fatal("Restored wrapper unlocked changed account")
 	}
 	if err := store.Update(account, func(*PasskeyRecords) error { return nil }); err == nil {
 		t.Fatal("Stale account mutation accepted")
