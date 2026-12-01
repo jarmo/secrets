@@ -41,6 +41,12 @@ Lock files are opened without following final-component symlinks or Windows repa
 
 Membership resolution tolerates invalid unrelated account files, but still refuses to list, remove or destroy accounts when a vault recipient cannot be identified. The report-returning storage APIs expose skipped file warnings. `user.ScanAccounts` supports tolerant discovery; `user.LoadAll` remains strict. Explicit unknown-recipient recovery rotates the vault key and may revoke legitimate members whose account files are missing. See the [CLI recovery instructions](https://github.com/jarmo/secrets-cli#readme).
 
+All vault members have equal access: they can read, edit and delete secrets and grant or revoke membership through the CLI, including membership of the creator. There is no owner role or administrator override. Never grant a vault to someone who must not be able to copy its contents.
+
+Anyone who can write to `VaultsDir` or `UsersDir` (including a sync peer, backup operator or trusted group member) must be trusted with storage integrity. Version-2 vaults have no rollback protection or public-key pinning. An older valid vault can restore revoked membership, and a substituted user account or planted vault can redirect future secrets. Remove untrusted devices and their filesystem/sync write access before revoking credentials, and investigate unexpected account or vault changes. Do not resume synchronization from an unverified older copy. Local locks cannot prevent conflicting writes on different machines.
+
+A leaked password alone can be changed, but a copied account file with its password or a decrypted identity private key remains usable against vaults that still authorize that key. Use the existing [CLI credential compromise recovery procedure](https://github.com/jarmo/secrets-cli#credential-compromise-and-recovery) to replace a compromised identity and rotate affected vault keys. Historical copies and already disclosed secrets cannot be revoked; rotate the actual passwords, tokens and keys at their issuing services.
+
 Configuration files must not be writable by group or others (for example, `0644` or `0600`). Usernames ending in `.pending` are reserved. Before upgrading, migrate any such existing account: stop synchronization and use the previous client in an isolated, trusted environment to create a replacement account, copy its secrets into replacement vaults, and arrange new sharing as necessary. Do not merely rename the account JSON file. Verify access before retiring the old account and vaults.
 
 ## Optional web passkeys
@@ -56,6 +62,8 @@ A password change does not rotate the X25519 identity or vault keys. Someone who
 Legacy password-only vaults are no longer supported. If you still use them, stay on the latest [secrets-cli 7.x](https://github.com/jarmo/secrets-cli/releases) and [secrets-web 2.x](https://github.com/jarmo/secrets-web/releases). Back up and migrate all legacy vaults to user-only access with CLI 7.x before upgrading to CLI 8.x or web 3.x. See the [7.x migration guide](https://github.com/jarmo/secrets-cli/blob/v7.1.1/README.md#migrating-legacy-vaults). Existing user-only version-2 vaults do not need migration.
 
 ## Development
+
+GitHub Actions runs tests, `go vet` and `govulncheck` on pushes, pull requests and weekly. The library also runs race-detector tests. The workflow verifies the committed vendored dependency tree; when updating modules, run the usual `make` or `make test` and commit the regenerated vendor files. Dependabot proposes Go module and GitHub Actions updates; review them and regenerate vendor files if needed. CI has read-only repository permissions and does not publish releases.
 
 ```sh
 git clone https://github.com/jarmo/secrets.git
