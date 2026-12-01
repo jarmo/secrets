@@ -95,6 +95,9 @@ func TestAccountDiscovery(t *testing.T) {
 			if names, err := List(directory); err != nil || !reflect.DeepEqual(names, want) {
 				t.Fatalf("Unexpected tolerant discovery: %v, %v", names, err)
 			}
+			if accounts, issues, err := ScanAccounts(directory); err != nil || len(accounts) != len(want) || len(issues) != 1 || issues[0].Filename != tc.name {
+				t.Fatalf("Unexpected scan: %d %+v %v", len(accounts), issues, err)
+			}
 			if records, err := LoadAll(directory); err == nil || records != nil {
 				t.Fatal("Strict discovery accepted an invalid account")
 			}

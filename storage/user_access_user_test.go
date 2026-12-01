@@ -2,12 +2,15 @@ package storage
 
 import (
 	"bytes"
+	"crypto/ecdh"
+	"encoding/base64"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/secret"
+	"github.com/jarmo/secrets/user"
 )
 
 func TestUserCredentialsManageVaultWithoutOriginalPassword(t *testing.T) {
@@ -127,48 +130,179 @@ func TestUserManagementRejectsUnauthorizedIdentityWithoutChanges(t *testing.T) {
 	}
 }
 
-func TestUserManagementRejectsInvalidAccountDuringDiscovery(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "users")
-	for _, name := range []string{"alice", "bob"} {
-		if err := user.Register(directory, name, []byte("unique-password")); err != nil {
+func TestUserManagementSkipsUnrelatedInvalidAccounts(t *testing.T) {
+	directory, vaultPath, aliceKey, bobKey, carolKey := recoveryVault(t)
+	for _, filename := range []string{"broken.json", "alice.sync-conflict-20261201-101500-ABCDEFG.json"} {
+		if err := os.WriteFile(filepath.Join(directory, filename), []byte("bad"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	alice, key, err := user.Authenticate(directory, "alice", []byte("unique-password"))
-	if err != nil {
+	users, report, err := ListUsersForUserWithReport(vaultPath, directory, aliceKey)
+	if err != nil || len(users) != 3 || len(report.SkippedAccounts) != 2 {
+		t.Fatalf("List: %+v %+v %v", users, report, err)
+	}
+	report, err = RemoveUserForUserWithReport(vaultPath, directory, "bob", aliceKey, false)
+	if err != nil || len(report.SkippedAccounts) != 2 || report.UnknownRemoved != 0 {
+		t.Fatalf("Remove: %+v %v", report, err)
+	}
+	if _, err := ReadForUser(vaultPath, bobKey); err == nil {
+		t.Fatal("Bob retained access")
+	}
+	report, err = DestroyUserWithReport([]string{vaultPath}, directory, "carol", aliceKey)
+	if err != nil || len(report.SkippedAccounts) != 2 {
+		t.Fatalf("Destroy: %+v %v", report, err)
+	}
+	if _, err := user.Load(directory, "carol"); !os.IsNotExist(err) {
+		t.Fatalf("Carol's account was not destroyed: %v", err)
+	}
+	if _, err := ReadForUser(vaultPath, carolKey); err == nil {
+		t.Fatal("Carol retained access")
+	}
+	if _, err := ReadForUser(vaultPath, aliceKey); err != nil {
 		t.Fatal(err)
 	}
-	bob, err := user.Load(directory, "bob")
-	if err != nil {
-		t.Fatal(err)
-	}
+}
+
+func recoveryVault(t *testing.T) (string, string, *ecdh.PrivateKey, *ecdh.PrivateKey, *ecdh.PrivateKey) {
+	t.Helper()
+	directory := filepath.Join(t.TempDir(), "users")
 	vaultPath := filepath.Join(t.TempDir(), "vault.json")
-	if err := InitializeForUser(vaultPath, alice.Identity); err != nil {
+	keys := make([]*ecdh.PrivateKey, 0, 3)
+	for i, name := range []string{"alice", "bob", "carol"} {
+		password := []byte(name + "-password")
+		if err := user.Register(directory, name, password); err != nil {
+			t.Fatal(err)
+		}
+		account, key, err := user.Authenticate(directory, name, password)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, key)
+		if i == 0 {
+			err = InitializeForUser(vaultPath, account.Identity)
+		} else {
+			err = AssociateUsername(vaultPath, keys[0], directory, name)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := WriteForUser(vaultPath, keys[0], []secret.Secret{secret.New("service", "token")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := AssociateUserForUser(vaultPath, key, bob.Identity); err != nil {
-		t.Fatal(err)
+	return directory, vaultPath, keys[0], keys[1], keys[2]
+}
+
+func TestMembershipRecoveryRequiresExplicitConsent(t *testing.T) {
+	for _, corrupt := range []bool{false, true} {
+		t.Run(fmt.Sprintf("corrupt=%t", corrupt), func(t *testing.T) {
+			directory, vaultPath, aliceKey, bobKey, carolKey := recoveryVault(t)
+			carolPath := filepath.Join(directory, "carol.json")
+			if corrupt {
+				if err := os.WriteFile(carolPath, []byte("bad"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if err := os.Remove(carolPath); err != nil {
+					t.Fatal(err)
+				}
+			}
+			original, err := os.ReadFile(vaultPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ListUsersForUser(vaultPath, directory, aliceKey); err == nil {
+				t.Fatal("Listed incomplete membership")
+			}
+			if err := RemoveUserForUser(vaultPath, directory, "bob", aliceKey); err == nil {
+				t.Fatal("Dropped unknown recipient without consent")
+			}
+			if err := DestroyUser([]string{vaultPath}, directory, "bob", aliceKey); err == nil {
+				t.Fatal("Destroyed account with unresolved membership")
+			}
+			if _, err := user.Load(directory, "bob"); err != nil {
+				t.Fatal(err)
+			}
+			unauthorized, err := user.New("mallory", []byte("mallory-password"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			unauthorizedKey, err := unauthorized.Unlock([]byte("mallory-password"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RemoveUserForUserWithReport(vaultPath, directory, "", unauthorizedKey, true); err == nil {
+				t.Fatal("Unauthorized recovery accepted")
+			}
+			if _, err := RemoveUserForUserWithReport(vaultPath, directory, "carol", aliceKey, true); err == nil {
+				t.Fatal("Guessed unresolved recipient by name")
+			}
+			if _, err := RemoveUserForUserWithReport(vaultPath, directory, "alice", carolKey, true); err == nil {
+				t.Fatal("Implicitly dropped acting identity")
+			}
+			if data, err := os.ReadFile(vaultPath); err != nil || !bytes.Equal(original, data) {
+				t.Fatal("Failed recovery modified vault")
+			}
+			report, err := RemoveUserForUserWithReport(vaultPath, directory, "bob", aliceKey, true)
+			if err != nil || report.UnknownRemoved != 1 {
+				t.Fatalf("Recovery: %+v %v", report, err)
+			}
+			for _, key := range []*ecdh.PrivateKey{bobKey, carolKey} {
+				if _, err := ReadForUser(vaultPath, key); err == nil {
+					t.Fatal("Revoked recipient retained access")
+				}
+			}
+			secrets, err := ReadForUser(vaultPath, aliceKey)
+			if err != nil || len(secrets) != 1 || secrets[0].Value != "token" {
+				t.Fatalf("Data lost: %v", err)
+			}
+			after, err := os.ReadFile(vaultPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RemoveUserForUserWithReport(vaultPath, directory, "alice", aliceKey, true); err == nil {
+				t.Fatal("Removed last recipient")
+			}
+			if _, err := RemoveUserForUserWithReport(vaultPath, directory, "", aliceKey, true); err == nil {
+				t.Fatal("No-op recovery accepted")
+			}
+			if data, err := os.ReadFile(vaultPath); err != nil || !bytes.Equal(after, data) {
+				t.Fatal("Failed recovery modified vault")
+			}
+		})
 	}
-	original, err := os.ReadFile(vaultPath)
+}
+
+func TestRemoveUnknownOnlyWithJunkEntry(t *testing.T) {
+	directory, vaultPath, aliceKey, bobKey, carolKey := recoveryVault(t)
+	shared, err := loadUserVault(vaultPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, "broken.json"), []byte("bad"), 0600); err != nil {
+	// An opaque, well-formed identifier with a wrapped key that does not match it.
+	junk := shared.Users[0]
+	junk.Name = "user-" + base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	shared.Users = append(shared.Users, junk)
+	if err := saveVault(vaultPath, shared); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ListUsersForUser(vaultPath, directory, key); err == nil {
-		t.Fatal("Invalid account ignored during listing")
+	if err := RemoveUserForUser(vaultPath, directory, "bob", aliceKey); err == nil {
+		t.Fatal("Strict removal accepted junk")
 	}
-	if err := RemoveUserForUser(vaultPath, directory, "bob", key); err == nil {
-		t.Fatal("Invalid account ignored during revocation")
+	report, err := RemoveUserForUserWithReport(vaultPath, directory, "", aliceKey, true)
+	if err != nil || report.UnknownRemoved != 1 {
+		t.Fatalf("Recovery: %+v %v", report, err)
 	}
-	if err := DestroyUser([]string{vaultPath}, directory, "bob", key); err == nil {
-		t.Fatal("Invalid account ignored during destruction")
+	updated, err := loadUserVault(vaultPath)
+	if err != nil || len(updated.Users) != 3 {
+		t.Fatalf("Unexpected recipients: %+v %v", updated.Users, err)
 	}
-	if data, err := os.ReadFile(vaultPath); err != nil || !bytes.Equal(original, data) {
-		t.Fatalf("Failed operation modified vault: %v", err)
+	if updated.Users[0].Name == shared.Users[0].Name {
+		t.Fatal("Vault key not rotated")
 	}
-	if _, err := user.Load(directory, "bob"); err != nil {
-		t.Fatalf("Failed destruction removed account: %v", err)
+	for _, key := range []*ecdh.PrivateKey{aliceKey, bobKey, carolKey} {
+		if _, err := ReadForUser(vaultPath, key); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
