@@ -38,6 +38,7 @@ func DestroyUserWithReport(vaultPaths []string, usersDirectory, username string,
 	if err != nil {
 		return report, err
 	}
+	username = record.Username
 	if record.Identity.PublicKey == base64.StdEncoding.EncodeToString(actingKey.PublicKey().Bytes()) {
 		return report, errors.New("A user cannot destroy their own account")
 	}

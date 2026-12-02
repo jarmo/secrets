@@ -25,11 +25,20 @@ func Register(directory, username string, password []byte) error {
 	if err != nil {
 		return err
 	}
-	return writeExclusiveFile(userPath(directory, username), data)
+	return writeExclusiveFile(userPath(directory, user.Username), data)
 }
 
 func Load(directory, username string) (User, error) {
-	if err := ValidateUsername(username); err != nil {
+	username, err := NormalizeUsername(username)
+	if err != nil {
+		return User{}, err
+	}
+	return loadStoredAccount(directory, username)
+}
+
+// Discovery uses the actual filename, not a normalized alias.
+func loadStoredAccount(directory, username string) (User, error) {
+	if err := validateStoredUsername(username); err != nil {
 		return User{}, err
 	}
 	data, err := readAccountFile(directory, userPath(directory, username), maxUserFileSize,
@@ -60,6 +69,10 @@ func Authenticate(directory, username string, password []byte) (User, *ecdh.Priv
 }
 
 func ChangePassword(directory, username string, currentPassword, newPassword []byte) error {
+	username, err := NormalizeUsername(username)
+	if err != nil {
+		return err
+	}
 	lock, err := lockAccount(directory, username)
 	if err != nil {
 		return err
@@ -145,7 +158,7 @@ func writeExclusiveFile(path string, data []byte) error {
 // Password changes, destruction and passkey updates use the same stable
 // account lock. It contains no credentials and need not be synchronized.
 func lockAccount(directory, username string) (*securefile.FileLock, error) {
-	if err := ValidateUsername(username); err != nil {
+	if err := validateStoredUsername(username); err != nil {
 		return nil, err
 	}
 	mode, err := accountFileMode(directory)
@@ -156,6 +169,10 @@ func lockAccount(directory, username string) (*securefile.FileLock, error) {
 }
 
 func Destroy(directory, username string) error {
+	username, err := NormalizeUsername(username)
+	if err != nil {
+		return err
+	}
 	lock, err := lockAccount(directory, username)
 	if err != nil {
 		return err

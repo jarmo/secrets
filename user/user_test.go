@@ -107,7 +107,7 @@ func TestUserPasswordChangePreservesIdentity(t *testing.T) {
 
 func TestUserRejectsInvalidInput(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
-	for _, username := range []string{"", ".", "..", "../alice", "Alice", "alice/bob", "bob ", "a@b", "a" + string(bytes.Repeat([]byte("a"), 64))} {
+	for _, username := range []string{"", ".", "..", "../alice", "K", "alice/bob", "bob ", "a@b", "a" + string(bytes.Repeat([]byte("a"), 64))} {
 		if err := Register(directory, username, []byte("valid-password")); err == nil {
 			t.Fatalf("Accepted invalid username %q", username)
 		}

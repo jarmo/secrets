@@ -64,7 +64,7 @@ func TestRemoveUserRotatesVaultKeyAndPreservesOthers(t *testing.T) {
 	if len(users) != 3 || users[0].Name != "alice" || users[1].Name != "bob" || users[2].Name != "carol" {
 		t.Fatalf("Unexpected vault users: %+v", users)
 	}
-	if err := RemoveUserForUser(vaultPath, directory, "bob", aliceKey); err != nil {
+	if err := RemoveUserForUser(vaultPath, directory, "BoB", aliceKey); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(vaultPath)

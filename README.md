@@ -47,7 +47,7 @@ Anyone who can write to `VaultsDir` or `UsersDir` (including a sync peer, backup
 
 A leaked password alone can be changed, but a copied account file with its password or a decrypted identity private key remains usable against vaults that still authorize that key. Use the existing [CLI credential compromise recovery procedure](https://github.com/jarmo/secrets-cli#credential-compromise-and-recovery) to replace a compromised identity and rotate affected vault keys. Historical copies and already disclosed secrets cannot be revoked; rotate the actual passwords, tokens and keys at their issuing services.
 
-Configuration files must not be writable by group or others (for example, `0644` or `0600`). Usernames ending in `.pending` are reserved. Before upgrading, migrate any such existing account: stop synchronization and use the previous client in an isolated, trusted environment to create a replacement account, copy its secrets into replacement vaults, and arrange new sharing as necessary. Do not merely rename the account JSON file. Verify access before retiring the old account and vaults.
+Configuration files must not be writable by group or others (for example, `0644` or `0600`). Usernames are case-insensitive and stored in lowercase. Usernames ending in `.pending` are reserved. Before upgrading, migrate any such existing account: stop synchronization and use the previous client in an isolated, trusted environment to create a replacement account, copy its secrets into replacement vaults, and arrange new sharing as necessary. Do not merely rename the account JSON file. Verify access before retiring the old account and vaults.
 
 ## Optional web passkeys
 

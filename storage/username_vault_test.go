@@ -31,7 +31,7 @@ func TestInitializeForUsername(t *testing.T) {
 	if err := user.Activate(directory, "alice", setupCode, []byte("alice-password")); err != nil {
 		t.Fatal(err)
 	}
-	if err := InitializeForUsername(vaultPath, directory, "alice"); err != nil {
+	if err := InitializeForUsername(vaultPath, directory, "ALICE"); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(vaultPath)
@@ -108,7 +108,7 @@ func TestAssociateUsername(t *testing.T) {
 	if after, err := os.ReadFile(vaultPath); err != nil || !bytes.Equal(original, after) {
 		t.Fatal("Unauthorized association modified vault")
 	}
-	if err := AssociateUsername(vaultPath, aliceKey, directory, "bob"); err != nil {
+	if err := AssociateUsername(vaultPath, aliceKey, directory, "BOB"); err != nil {
 		t.Fatal(err)
 	}
 	_, privateKey, err := user.Authenticate(directory, "bob", []byte("bob-password"))

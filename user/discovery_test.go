@@ -11,12 +11,12 @@ import (
 )
 
 func TestValidateUsername(t *testing.T) {
-	for _, name := range []string{"a", "0", "a.b_c-d", "a.pending.test", strings.Repeat("a", 64)} {
+	for _, name := range []string{"a", "0", "Alice", "A.B_C-D", "a.b_c-d", "a.pending.test", strings.Repeat("a", 64)} {
 		if err := ValidateUsername(name); err != nil {
 			t.Fatalf("Rejected %q: %v", name, err)
 		}
 	}
-	for _, name := range []string{"", ".alice", "alice.pending", "-alice", "Alice", "../alice", "a/b", "a\\b", "a\n", "ä", strings.Repeat("a", 65)} {
+	for _, name := range []string{"", ".alice", "alice.pending", "ALICE.PENDING", "-alice", "K", "../alice", "a/b", "a\\b", "a\n", "ä", strings.Repeat("a", 65)} {
 		if err := ValidateUsername(name); err == nil {
 			t.Fatalf("Accepted %q", name)
 		}
@@ -129,10 +129,10 @@ func TestDiscoveryDirectory(t *testing.T) {
 func TestReservedPendingUsernameCannotBeCreated(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
 	password := []byte("valid test password")
-	if _, _, err := CreatePending(directory, "alice.pending"); err == nil {
+	if _, _, err := CreatePending(directory, "Alice.PENDING"); err == nil {
 		t.Fatal("Reserved pending username accepted")
 	}
-	if err := Register(directory, "alice.pending", password); err == nil {
+	if err := Register(directory, "ALICE.Pending", password); err == nil {
 		t.Fatal("Reserved account username accepted")
 	}
 	if _, _, err := CreatePending(directory, "alice"); err != nil {

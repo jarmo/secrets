@@ -51,7 +51,11 @@ func TestPasskeysSeparateAndBoundToIdentity(t *testing.T) {
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("Passkey rewrote password account")
 	}
-	loaded, err := store.Load(account)
+	mixedCaseAccount, err := Load(directory, "ALIce")
+	if err != nil || mixedCaseAccount.Fingerprint() != account.Fingerprint() || !bytes.Equal(store.Handle(mixedCaseAccount), store.Handle(account)) || !bytes.Equal(store.Salt(mixedCaseAccount), store.Salt(account)) {
+		t.Fatalf("Case variant changed the passkey binding: %v", err)
+	}
+	loaded, err := store.Load(mixedCaseAccount)
 	if err != nil || len(loaded.Keys) != 1 {
 		t.Fatalf("Passkey not persisted: %v", err)
 	}
@@ -61,7 +65,7 @@ func TestPasskeysSeparateAndBoundToIdentity(t *testing.T) {
 	if !loaded.PasswordReminder(account, time.Now().Add(31*24*time.Hour)) {
 		t.Fatal("Expired reminder was not raised")
 	}
-	if unlocked, err := store.Unlock(account, loaded.Keys[0], prf); err != nil || !unlocked.Equal(private) {
+	if unlocked, err := store.Unlock(mixedCaseAccount, loaded.Keys[0], prf); err != nil || !unlocked.Equal(private) {
 		t.Fatalf("Unable to unlock: %v", err)
 	}
 	if _, err := store.Unlock(account, loaded.Keys[0], bytes.Repeat([]byte{0x43}, 32)); err == nil {

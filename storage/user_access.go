@@ -53,9 +53,11 @@ func RemoveUserForUser(vaultPath, usersDirectory, username string, privateKey *e
 func RemoveUserForUserWithReport(vaultPath, usersDirectory, username string, privateKey *ecdh.PrivateKey, removeUnknown bool) (MembershipReport, error) {
 	var report MembershipReport
 	if username != "" || !removeUnknown {
-		if err := user.ValidateUsername(username); err != nil {
+		canonical, err := user.NormalizeUsername(username)
+		if err != nil {
 			return report, err
 		}
+		username = canonical
 	}
 	err := updateVault(vaultPath, func(shared crypto.Shared) (crypto.Shared, error) {
 		identities, scanned, err := loadNamedIdentities(usersDirectory)

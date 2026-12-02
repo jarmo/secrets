@@ -133,7 +133,7 @@ func TestExpiredSetupCodeCanBeReissued(t *testing.T) {
 
 func TestPendingRejectsUnsafeInput(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "users")
-	for _, username := range []string{"", "../bob", "Bob", "a/b", "."} {
+	for _, username := range []string{"", "../bob", "K", "a/b", "."} {
 		if _, _, err := CreatePending(directory, username); err == nil {
 			t.Fatalf("Accepted invalid username: %q", username)
 		}

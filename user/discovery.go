@@ -58,7 +58,7 @@ func scanAccounts(directory string, strict bool) ([]User, []DiscoveryIssue, erro
 	accounts := make([]User, 0, len(names))
 	var issues []DiscoveryIssue
 	for _, name := range names {
-		account, err := Load(directory, name)
+		account, err := loadStoredAccount(directory, name)
 		if err != nil {
 			if strict {
 				return nil, nil, fmt.Errorf("Cannot load user %q: %w", name, err)
