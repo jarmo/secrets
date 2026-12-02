@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-
-	"github.com/juju/fslock"
 )
 
 func TestVaultLockCreatesGroupReadableFile(t *testing.T) {
@@ -70,8 +68,8 @@ func TestVaultLockPreservesExclusiveLocking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := fslock.New(path + ".lock")
-	if err := other.TryLock(); err != fslock.ErrLocked {
+	other, err := lock(path)
+	if err == nil || err.Error() != "Failed to lock "+path {
 		if err == nil {
 			other.Unlock()
 		}
@@ -81,10 +79,13 @@ func TestVaultLockPreservesExclusiveLocking(t *testing.T) {
 	if err := locker.Unlock(); err != nil {
 		t.Fatal(err)
 	}
-	if err := other.TryLock(); err != nil {
+	other, err = lock(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	defer other.Unlock()
+	if err := other.Unlock(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestVaultLockRejectsSymlinks(t *testing.T) {

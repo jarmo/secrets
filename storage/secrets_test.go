@@ -14,7 +14,6 @@ import (
 	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/vault"
-	"github.com/juju/fslock"
 	"github.com/satori/go.uuid"
 )
 
@@ -101,8 +100,8 @@ func TestSecretMutationHoldsLockDuringReadAndUpdate(t *testing.T) {
 	// The mutation callback must run with the same sidecar lock used by all
 	// other writers, not merely acquire that lock for the final save.
 	err := updateVault(path, func(shared crypto.Shared) (crypto.Shared, error) {
-		other := fslock.New(path + ".lock")
-		if err := other.TryLock(); err != fslock.ErrLocked {
+		other, err := lock(path)
+		if err == nil || err.Error() != "Failed to lock "+path {
 			if err == nil {
 				other.Unlock()
 			}
