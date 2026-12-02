@@ -14,7 +14,7 @@ import (
 	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/vault"
-	"github.com/satori/go.uuid"
+	"github.com/google/uuid"
 )
 
 func mutationVault(t *testing.T) (string, *ecdh.PrivateKey) {

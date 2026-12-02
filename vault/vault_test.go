@@ -3,7 +3,7 @@ package vault
 import (
   "testing"
   "fmt"
-  "github.com/satori/go.uuid"
+  "github.com/google/uuid"
   "github.com/jarmo/secrets/secret"
 )
 
@@ -76,7 +76,7 @@ secret-4-value]`, addedSecret.Id)
 func TestDelete(t *testing.T) {
   entries := initialSecrets()
 
-  id, _ := uuid.FromString("2b57a54a-c70b-4a81-87db-7839d16f0176")
+  id, _ := uuid.Parse("2b57a54a-c70b-4a81-87db-7839d16f0176")
   if deletedSecret, newSecrets, err := Delete(entries, id); err != nil {
     t.Fatal(err)
   } else {
@@ -106,7 +106,7 @@ secret-3-value]`
 func TestDelete_NonExistingId(t *testing.T) {
   entries := initialSecrets()
 
-  id, _ := uuid.FromString("2b57a54a-0000-0000-87db-7839d16f0176")
+  id, _ := uuid.Parse("2b57a54a-0000-0000-87db-7839d16f0176")
   expectedError := "Secret by specified id not found!"
   if deletedSecret, newSecrets, err := Delete(entries, id); err.Error() != expectedError {
     t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
@@ -138,7 +138,7 @@ secret-3-value]`
 func TestEdit(t *testing.T) {
   entries := initialSecrets()
 
-  id, _ := uuid.FromString("2b57a54a-c70b-4a81-87db-7839d16f0176")
+  id, _ := uuid.Parse("2b57a54a-c70b-4a81-87db-7839d16f0176")
   if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err != nil {
     t.Fatal(err)
   } else {
@@ -172,7 +172,7 @@ secret-3-value]`
 func TestEdit_NonExistingId(t *testing.T) {
   entries := initialSecrets()
 
-  id, _ := uuid.FromString("2b57a54a-0000-0000-87db-7839d16f0176")
+  id, _ := uuid.Parse("2b57a54a-0000-0000-87db-7839d16f0176")
   expectedError := "Secret by specified id not found!"
   if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err.Error() != expectedError {
     t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
@@ -205,7 +205,7 @@ func initialSecrets() []secret.Secret {
   ids := []string{"0da52a01-302d-4e2f-8200-a4d4226699af", "2b57a54a-c70b-4a81-87db-7839d16f0176", "1f947c00-211c-4216-865e-1ca1fcbce693"}
   var entries []secret.Secret
   for i, raw := range ids {
-    id, _ := uuid.FromString(raw)
+    id, _ := uuid.Parse(raw)
     entries = append(entries, secret.Secret{id, fmt.Sprintf("secret-%d-name", i+1), fmt.Sprintf("secret-%d-value", i+1)})
   }
   return entries
