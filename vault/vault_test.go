@@ -80,7 +80,7 @@ func TestDelete(t *testing.T) {
   if deletedSecret, newSecrets, err := Delete(entries, id); err != nil {
     t.Fatal(err)
   } else {
-    expectedDeletedSecret := secret.Secret{id, "secret-2-name", "secret-2-value"}
+    expectedDeletedSecret := secret.Secret{Id: id, Name: "secret-2-name", Value: "secret-2-value"}
     if fmt.Sprintf("%v", expectedDeletedSecret) != fmt.Sprintf("%v", deletedSecret) {
       t.Fatal(fmt.Sprintf("Expected deleted secret to be %s, but got %s", expectedDeletedSecret, deletedSecret))
     }
@@ -142,7 +142,7 @@ func TestEdit(t *testing.T) {
   if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err != nil {
     t.Fatal(err)
   } else {
-    expectedEditedSecret := secret.Secret{id, "secret-2-new-name", "secret-2-new-value"}
+    expectedEditedSecret := secret.Secret{Id: id, Name: "secret-2-new-name", Value: "secret-2-new-value"}
     if fmt.Sprintf("%v", expectedEditedSecret) != fmt.Sprintf("%v", editedSecret) {
       t.Fatal(fmt.Sprintf("Expected edited secret to be %s, but got %s", expectedEditedSecret, editedSecret))
     }
@@ -206,7 +206,7 @@ func initialSecrets() []secret.Secret {
   var entries []secret.Secret
   for i, raw := range ids {
     id, _ := uuid.Parse(raw)
-    entries = append(entries, secret.Secret{id, fmt.Sprintf("secret-%d-name", i+1), fmt.Sprintf("secret-%d-value", i+1)})
+    entries = append(entries, secret.Secret{Id: id, Name: fmt.Sprintf("secret-%d-name", i+1), Value: fmt.Sprintf("secret-%d-value", i+1)})
   }
   return entries
 }

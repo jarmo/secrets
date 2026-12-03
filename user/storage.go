@@ -4,7 +4,6 @@ import (
 	"crypto/ecdh"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -94,7 +93,7 @@ func ChangePassword(directory, username string, currentPassword, newPassword []b
 	if err != nil {
 		return err
 	}
-	return securefile.Replace(userPath(directory, username), data, mode, ".user-*")
+	return securefile.ReplacePrivate(userPath(directory, username), data, mode, ".user-*")
 }
 
 func userPath(directory, username string) string {
@@ -102,7 +101,7 @@ func userPath(directory, username string) string {
 }
 
 func ensurePrivateDirectory(directory string) error {
-	if err := os.MkdirAll(directory, 0700); err != nil {
+	if err := securefile.MakePrivateDirectory(directory); err != nil {
 		return err
 	}
 	return checkPrivateDirectory(directory)
@@ -113,24 +112,8 @@ func checkPrivateDirectory(directory string) error {
 	return err
 }
 
-// Group access is allowed only when an administrator explicitly opts in by
-// configuring a setgid, group-writable users directory (typically 2770).
 func accountFileMode(directory string) (os.FileMode, error) {
-	info, err := os.Lstat(directory)
-	if err != nil {
-		return 0, err
-	}
-	if !info.IsDir() || info.Mode().Perm()&0007 != 0 {
-		return 0, fmt.Errorf("User directory must be private or shared with a trusted group: %s", directory)
-	}
-	group := info.Mode().Perm() & 0070
-	if group == 0 {
-		return 0600, nil
-	}
-	if group != 0070 || info.Mode()&os.ModeSetgid == 0 {
-		return 0, fmt.Errorf("Shared user directory must be setgid and group-writable: %s", directory)
-	}
-	return 0660, nil
+	return securefile.PrivateDirectoryMode(directory)
 }
 
 func readAccountFile(directory, path string, maxSize int64, invalidFile, changedFile error) ([]byte, error) {
@@ -152,7 +135,7 @@ func writeExclusiveFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	return securefile.WriteExclusive(path, data, mode, true)
+	return securefile.WriteExclusivePrivate(path, data, mode)
 }
 
 // Password changes, destruction and passkey updates use the same stable

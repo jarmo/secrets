@@ -174,7 +174,7 @@ func (store PasskeyStore) Update(account User, change func(*PasskeyRecords) erro
 	if len(data) > maxPasskeyFileSize {
 		return errors.New("Passkey record is too large")
 	}
-	return securefile.Replace(path, data, mode, ".passkeys-*")
+	return securefile.ReplacePrivate(path, data, mode, ".passkeys-*")
 }
 
 func (records PasskeyRecords) Find(id string) (Passkey, bool) {

@@ -14,7 +14,7 @@ func TestExecute(t *testing.T) {
 
   editedSecret, newSecrets := Execute(secrets[:], 1, "new-secret-name", "new-secret-value")
 
-  expectedEditedSecret := secret.Secret{secret2.Id, "new-secret-name", "new-secret-value"}
+  expectedEditedSecret := secret.Secret{Id: secret2.Id, Name: "new-secret-name", Value: "new-secret-value"}
 
   if editedSecret != expectedEditedSecret {
     t.Fatal(fmt.Sprintf("Expected %s to be edited, but was %s", expectedEditedSecret, editedSecret))

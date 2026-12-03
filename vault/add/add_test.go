@@ -12,7 +12,7 @@ func TestExecute(t *testing.T) {
   secrets := [...]secret.Secret{secret1, secret2}
 
   addedSecret, newSecrets := Execute(secrets[:], "new-secret-name", "new-secret-value")
-  expectedAddedSecret := secret.Secret{addedSecret.Id, "new-secret-name", "new-secret-value"}
+  expectedAddedSecret := secret.Secret{Id: addedSecret.Id, Name: "new-secret-name", Value: "new-secret-value"}
 
   if addedSecret != expectedAddedSecret {
     t.Fatal(fmt.Sprintf("Expected %s to be added, but was %s", expectedAddedSecret, addedSecret))
