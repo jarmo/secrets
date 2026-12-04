@@ -1,0 +1,17 @@
+{
+  "Version": 1,
+  "Username": "alice",
+  "Identity": {
+    "PublicKey": "pOCSkrZRwni5dyxWn1+puxPZBrRqtoyd+dwrRAn4ogk=",
+    "PrivateKey": {
+      "Data": "woBlKvTGs0JvddMJreAXncbFl9BXHjmMDRbG1dr4hYIno2yo0Y6f++9f1K3vd0ES",
+      "Nonce": "FRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUV",
+      "Salt": "CwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCws=",
+      "Params": {
+        "Time": 3,
+        "Memory": 65536,
+        "Threads": 4
+      }
+    }
+  }
+}

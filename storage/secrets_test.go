@@ -2,7 +2,7 @@ package storage
 
 import (
 	"bytes"
-	"crypto/ecdh"
+
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -11,13 +11,13 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/vault"
-	"github.com/google/uuid"
 )
 
-func mutationVault(t *testing.T) (string, *ecdh.PrivateKey) {
+func mutationVault(t *testing.T) (string, *crypto.IdentityPrivateKey) {
 	t.Helper()
 	password := []byte("alice-password")
 	alice, err := user.New("alice", password)

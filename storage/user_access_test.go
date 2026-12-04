@@ -2,15 +2,15 @@ package storage
 
 import (
 	"bytes"
-	"crypto/ecdh"
+
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/jarmo/secrets/crypto"
-	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/secret"
+	"github.com/jarmo/secrets/user"
 )
 
 func TestRemoveUserRotatesVaultKeyAndPreservesOthers(t *testing.T) {
@@ -145,7 +145,7 @@ func TestRemoveUserRejectsInvalidOperationsWithoutChangingVault(t *testing.T) {
 	original, _ := os.ReadFile(vaultPath)
 	for _, tc := range []struct {
 		name, username string
-		key            *ecdh.PrivateKey
+		key            *crypto.IdentityPrivateKey
 		setup          func() error
 	}{
 		{"missing user key", "bob", nil, nil},
@@ -175,6 +175,6 @@ func TestRemoveUserRejectsInvalidOperationsWithoutChangingVault(t *testing.T) {
 	}
 }
 
-func userKeyFromBytes(data []byte) (*ecdh.PrivateKey, error) {
-	return ecdh.X25519().NewPrivateKey(data)
+func userKeyFromBytes(data []byte) (*crypto.IdentityPrivateKey, error) {
+	return crypto.NewIdentityPrivateKey(data)
 }

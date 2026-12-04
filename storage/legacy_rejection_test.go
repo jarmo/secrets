@@ -64,7 +64,7 @@ func TestLegacyVaultsRejectedWithoutModification(t *testing.T) {
 		t.Fatal(err)
 	}
 	if opened, err := ReadForUser(path, key); err != nil || len(opened) != 1 || opened[0] != entries[0] {
-		t.Fatalf("Existing user-only v2 vault lost access: %v %v", opened, err)
+		t.Fatalf("Existing user-only vault with legacy placeholders lost access: %v %v", opened, err)
 	}
 	legacy, err := os.ReadFile("storage_test_argon2id_input.json")
 	if err != nil {
@@ -81,7 +81,7 @@ func TestLegacyVaultsRejectedWithoutModification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, contents := range map[string][]byte{"original": legacy, "mixed v2": mixed, "password-only v2": passwordOnly} {
+	for name, contents := range map[string][]byte{"original": legacy, "mixed password recipients": mixed, "password-only recipients": passwordOnly} {
 		t.Run(name, func(t *testing.T) {
 			if err := os.WriteFile(path, contents, 0600); err != nil {
 				t.Fatal(err)

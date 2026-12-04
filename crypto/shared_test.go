@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"crypto/ecdh"
 
 	"github.com/jarmo/secrets/secret"
 )
@@ -17,8 +16,8 @@ func TestSharedVaultRoundTripAndEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if shared.Version != 2 || len(shared.Users) != 1 || !strings.HasPrefix(shared.Users[0].Name, "user-") {
-		t.Fatal("Expected one initial user in a v2 vault")
+	if shared.Version != 3 || len(shared.Users) != 1 || !strings.HasPrefix(shared.Users[0].Name, "user-") {
+		t.Fatal("Expected one initial user in a v3 vault")
 	}
 	if _, err := DecryptSharedForUser(nil, shared); err == nil {
 		t.Fatal("A wrong password unlocked the vault")
@@ -54,7 +53,7 @@ func TestSharedRejectsMalformedMetadata(t *testing.T) {
 		name   string
 		change func(*Shared)
 	}{
-		{"unsupported version", func(s *Shared) { s.Version = 3 }},
+		{"unsupported version", func(s *Shared) { s.Version = 99 }},
 		{"missing users", func(s *Shared) { s.Users = nil }},
 		{"invalid name", func(s *Shared) { s.Users[0].Name = " " }},
 		{"truncated wrapped key", func(s *Shared) { s.Users[0].VaultKey = base64.StdEncoding.EncodeToString([]byte("short")) }},
@@ -114,7 +113,7 @@ func TestSharedVaultUsesUserRecipientEncoding(t *testing.T) {
 	}
 }
 
-func testIdentity(t *testing.T) (Identity, *ecdh.PrivateKey) {
+func testIdentity(t *testing.T) (Identity, *IdentityPrivateKey) {
 	t.Helper()
 	identity, err := NewIdentity([]byte("test-password"))
 	if err != nil {

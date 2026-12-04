@@ -58,3 +58,33 @@ make test
 ```
 
 `make test` runs Go tests and `go vet`. Use `make race` for race detection (requires CGO and a compatible C compiler) and `make vulncheck` for vulnerability scanning (requires network access). When changing dependencies, commit the regenerated vendor files.
+
+## Post-quantum vault encryption
+
+New accounts use a hybrid X25519 and ML-KEM-1024 identity (account format
+2), and new vaults use hybrid key wrapping (vault format 3). The wrapping
+key combines both shared secrets and binds the recipient keys and
+encapsulation ciphertexts. Vault contents and password-protected identities
+continue to use authenticated symmetric encryption and Argon2id for password
+key derivation.
+
+Clients can call `user.Authenticate` to upgrade a format-1 account on a
+successful password login. It preserves the classical identity and adds an
+independently generated ML-KEM key. `storage.ReadForUserWithMigration` attempts
+to migrate accessible format-2 vaults when opened. `storage.MigrateVault`
+reports the result of an explicit migration. A shared vault is upgraded only
+when all original recipients resolve to upgraded accounts. Migration rotates
+its random data key, re-encrypts the contents, and saves all hybrid wrappers
+atomically; it never silently drops recipients or retains classical-only
+wrappers in a hybrid vault. A legacy account cannot be added to a hybrid
+vault or used to initialize a new vault until upgraded.
+
+Before migration, upgrade all clients and make a protected backup of the
+account and vault directories. With replicated storage, perform migration on
+one writer at a time and synchronize account changes before migrating vaults
+on another host. File locks are local, not distributed, and conflicting or
+rolled-back records are not automatically reconciled. Treat the public account
+directory as trusted, as for classical sharing. Legacy backups remain
+vulnerable to future attacks on X25519; rotate sensitive stored credentials
+if old copies might have been exposed. This upgrade protects vault encryption
+at rest, not all authentication signatures or network protocols.

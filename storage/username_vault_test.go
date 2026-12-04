@@ -39,8 +39,8 @@ func TestInitializeForUsername(t *testing.T) {
 		t.Fatal(err)
 	}
 	var header struct{ Version int }
-	if err := json.Unmarshal(data, &header); err != nil || header.Version != 2 {
-		t.Fatalf("Initialized vault is not v2: %v", err)
+	if err := json.Unmarshal(data, &header); err != nil || header.Version != 3 {
+		t.Fatalf("Initialized vault is not v3: %v", err)
 	}
 	_, privateKey, err := user.Authenticate(directory, "alice", []byte("alice-password"))
 	if err != nil {

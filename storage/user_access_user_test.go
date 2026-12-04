@@ -2,13 +2,14 @@ package storage
 
 import (
 	"bytes"
-	"crypto/ecdh"
+
 	"encoding/base64"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/jarmo/secrets/crypto"
 	"github.com/jarmo/secrets/secret"
 	"github.com/jarmo/secrets/user"
 )
@@ -163,11 +164,11 @@ func TestUserManagementSkipsUnrelatedInvalidAccounts(t *testing.T) {
 	}
 }
 
-func recoveryVault(t *testing.T) (string, string, *ecdh.PrivateKey, *ecdh.PrivateKey, *ecdh.PrivateKey) {
+func recoveryVault(t *testing.T) (string, string, *crypto.IdentityPrivateKey, *crypto.IdentityPrivateKey, *crypto.IdentityPrivateKey) {
 	t.Helper()
 	directory := filepath.Join(t.TempDir(), "users")
 	vaultPath := filepath.Join(t.TempDir(), "vault.json")
-	keys := make([]*ecdh.PrivateKey, 0, 3)
+	keys := make([]*crypto.IdentityPrivateKey, 0, 3)
 	for i, name := range []string{"alice", "bob", "carol"} {
 		password := []byte(name + "-password")
 		if err := user.Register(directory, name, password); err != nil {
@@ -247,7 +248,7 @@ func TestMembershipRecoveryRequiresExplicitConsent(t *testing.T) {
 			if err != nil || report.UnknownRemoved != 1 {
 				t.Fatalf("Recovery: %+v %v", report, err)
 			}
-			for _, key := range []*ecdh.PrivateKey{bobKey, carolKey} {
+			for _, key := range []*crypto.IdentityPrivateKey{bobKey, carolKey} {
 				if _, err := ReadForUser(vaultPath, key); err == nil {
 					t.Fatal("Revoked recipient retained access")
 				}
@@ -300,7 +301,7 @@ func TestRemoveUnknownOnlyWithJunkEntry(t *testing.T) {
 	if updated.Users[0].Name == shared.Users[0].Name {
 		t.Fatal("Vault key not rotated")
 	}
-	for _, key := range []*ecdh.PrivateKey{aliceKey, bobKey, carolKey} {
+	for _, key := range []*crypto.IdentityPrivateKey{aliceKey, bobKey, carolKey} {
 		if _, err := ReadForUser(vaultPath, key); err != nil {
 			t.Fatal(err)
 		}

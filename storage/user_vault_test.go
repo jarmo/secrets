@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/jarmo/secrets/crypto"
-	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/secret"
+	"github.com/jarmo/secrets/user"
 )
 
 func TestInitializeForUserCreatesUserOnlyVault(t *testing.T) {
@@ -33,7 +33,7 @@ func TestInitializeForUserCreatesUserOnlyVault(t *testing.T) {
 	if err := json.Unmarshal(data, &shared); err != nil {
 		t.Fatal(err)
 	}
-	if shared.Version != 2 || len(shared.Users) != 1 || bytes.Contains(data, []byte(`"PublicKey"`)) || bytes.Contains(data, []byte(`"PrivateKey"`)) {
+	if shared.Version != 3 || len(shared.Users) != 1 || bytes.Contains(data, []byte(`"PublicKey"`)) || bytes.Contains(data, []byte(`"PrivateKey"`)) {
 		t.Fatalf("New vault contains password-based access: %+v", shared.Users)
 	}
 	if _, err := ReadForUser(vaultPath, nil); err == nil {

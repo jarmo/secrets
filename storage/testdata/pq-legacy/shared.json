@@ -1,0 +1,15 @@
+{
+  "Version": 2,
+  "Data": "XbgJMv6ZFbcRfWpc5Pmtrxgz6V987c3FTkaaO5gXSc8C9EKGegvXu+q+xP81kcv1wMgHttwhE/xkiuAnhhHjmE8UYqCJeVRG4r6gjdyXT8vPNGkNXv/Rv5K2bhGYTbgkoL0LkZV5TCkUtR1Ha609fwdUB8fk",
+  "Nonce": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz",
+  "Users": [
+    {
+      "Name": "user-mvEob7av47usOIDH0zKSE2Na-vYYELZ7LAYV4VsIGq0",
+      "VaultKey": "F9firNML9eGdhhroCYjRf66PZi9dgLAFP2zHPNqx0mQ9PT09PT09PT09PT09PT09PT09PT09PT1cdkooJj5sx7bA78TjkUP5RFP3l/+rrV/wKxJvjsEzSze86BIH8ewkH6z3lO4fhLY="
+    },
+    {
+      "Name": "user-tfVACGoOSYPYYkw3pBowWWlQW1Dvs_AyRedA0tn58Fw",
+      "VaultKey": "B6r/Pp/BZydVRPTDpqF82Dfy7G54zYpXsePfs8wDWnY+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj6CsQEWyX+rLYdoLhcY98S9JWBzSDPwF2Hw7tsCd5I02DRx/n+urcJgvvihST0BvfQ="
+    }
+  ]
+}
