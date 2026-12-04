@@ -6,6 +6,7 @@
 
 * Stores passwords, recovery codes, notes, private keys and other secrets encrypted at rest.
 * Supports multiple vaults and users. Each user has one password and can access any vault they have been granted access to.
+* Uses post-quantum-resistant vault key protection with hybrid X25519 and [ML-KEM-1024](https://csrc.nist.gov/pubs/fips/203/final) key establishment. This protects encryption at rest, not all authentication signatures or network protocols.
 * Uses authenticated encryption and [Argon2id](https://www.rfc-editor.org/rfc/rfc9106.html) for password-based key protection.
 * Keeps vault files under your control; no cloud service is required.
 * Can be used through the [CLI](https://github.com/jarmo/secrets-cli), the [self-hosted web app](https://github.com/jarmo/secrets-web), or directly as a Go library.
@@ -59,32 +60,15 @@ make test
 
 `make test` runs Go tests and `go vet`. Use `make race` for race detection (requires CGO and a compatible C compiler) and `make vulncheck` for vulnerability scanning (requires network access). When changing dependencies, commit the regenerated vendor files.
 
-## Post-quantum vault encryption
+## Migrating older accounts and vaults
 
-New accounts use a hybrid X25519 and ML-KEM-1024 identity (account format
-2), and new vaults use hybrid key wrapping (vault format 3). The wrapping
-key combines both shared secrets and binds the recipient keys and
-encapsulation ciphertexts. Vault contents and password-protected identities
-continue to use authenticated symmetric encryption and Argon2id for password
-key derivation.
-
-Clients can call `user.Authenticate` to upgrade a format-1 account on a
-successful password login. It preserves the classical identity and adds an
-independently generated ML-KEM key. `storage.ReadForUserWithMigration` attempts
-to migrate accessible format-2 vaults when opened. `storage.MigrateVault`
-reports the result of an explicit migration. A shared vault is upgraded only
-when all original recipients resolve to upgraded accounts. Migration rotates
-its random data key, re-encrypts the contents, and saves all hybrid wrappers
-atomically; it never silently drops recipients or retains classical-only
-wrappers in a hybrid vault. A legacy account cannot be added to a hybrid
-vault or used to initialize a new vault until upgraded.
-
-Before migration, upgrade all clients and make a protected backup of the
-account and vault directories. With replicated storage, perform migration on
-one writer at a time and synchronize account changes before migrating vaults
-on another host. File locks are local, not distributed, and conflicting or
-rolled-back records are not automatically reconciled. Treat the public account
-directory as trusted, as for classical sharing. Legacy backups remain
-vulnerable to future attacks on X25519; rotate sensitive stored credentials
-if old copies might have been exposed. This upgrade protects vault encryption
-at rest, not all authentication signatures or network protocols.
+Only hybrid X25519 and ML-KEM-1024 user accounts (format 2) and vaults
+(format 3) are supported. To migrate older accounts and vaults, use the latest
+[secrets-cli 10.x](https://github.com/jarmo/secrets-cli/releases) and, optionally,
+[secrets-web 5.x](https://github.com/jarmo/secrets-web/releases). Back up your
+account and vault files before migration. Use the 10.x CLI's `pq-status` and
+`pq-migrate` commands and verify that all users can open their migrated vaults
+before upgrading. Older password-based vaults must first be migrated using
+CLI 7.x. Users of classical accounts must authenticate with their passwords and re-enroll
+any previously registered passkeys during that migration. Existing hybrid
+accounts, vaults and passkeys need no further migration.

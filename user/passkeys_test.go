@@ -74,6 +74,17 @@ func TestPasskeysSeparateAndBoundToIdentity(t *testing.T) {
 	if _, err := store.Unlock(account, loaded.Keys[0], make([]byte, 32)); err == nil {
 		t.Fatal("Zero PRF accepted")
 	}
+	classical := loaded.Keys[0]
+	classical.EncryptedKey = make([]byte, 48)
+	if _, err := store.Unlock(account, classical, prf); err == nil {
+		t.Fatal("Classical passkey wrapper unlocked")
+	}
+	if err := store.Update(account, func(records *PasskeyRecords) error {
+		records.Keys[0] = classical
+		return nil
+	}); err == nil {
+		t.Fatal("Classical passkey wrapper persisted")
+	}
 	bad := loaded.Keys[0]
 	bad.ID += "a"
 	if _, err := store.Unlock(account, bad, prf); err == nil {

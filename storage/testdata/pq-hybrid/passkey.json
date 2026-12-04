@@ -1,0 +1,10 @@
+{
+  "ID": "Zml4dHVyZS1jcmVkZW50aWFs",
+  "Name": "Fixture",
+  "CreatedAt": "2026-01-01T00:00:00Z",
+  "Credential": {
+    "publicKey": "test"
+  },
+  "Nonce": "XNyCS5hIsUtQH+An",
+  "EncryptedKey": "3UMTCvNH8Ty3buHHlOI3eXMEusEcF/Dj68zN97uvKgB2xKtY4tPqOudFWYNuqxHdOsIQzMDoXBfCAwEN6p2e8WVAUnZH76pQROSWUz3+JERxwhU+BYX5MPJB1OggAiXX2Afg0ri4mf0UqurpKrIQ+g=="
+}
