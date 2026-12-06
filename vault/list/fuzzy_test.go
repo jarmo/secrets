@@ -20,11 +20,12 @@ func TestFuzzyFiltering(t *testing.T) {
     want         []secret.Secret
   }{
     {"name gaps", "prdapi", []secret.Secret{production}},
-    {"value gaps", "DBRDTKN", []secret.Secret{staging}},
+    {"value gaps", "TOKN", []secret.Secret{staging}},
+    {"loose value gaps", "DBRDTKN", nil},
     {"substring", "API", []secret.Secret{development, production}},
     {"unicode case", "õäü", []secret.Secret{unicode}},
     {"unicode value", "東🔑密", []secret.Secret{unicode}},
-    {"repeated characters", "bnn", []secret.Secret{repeated, staging}},
+    {"repeated characters", "bnn", []secret.Secret{repeated}},
     {"too many repetitions", "bnnn", nil},
     {"wrong order", "apipr", nil},
     {"no cross-field matching", "abcd", nil},
@@ -56,5 +57,20 @@ func TestFuzzyFilteringDoesNotMatchPartialID(t *testing.T) {
   // Every UUID contains a hyphen, while neither of the searchable fields does.
   if got := Execute([]secret.Secret{entry}, "-"); len(got) != 0 {
     t.Fatal("partial ID matched")
+  }
+}
+
+func TestFuzzyFilteringRelevance(t *testing.T) {
+  named := secret.New("Dashboard credentials", "opaque")
+  literal := secret.New("Service config", "host: DASHBOARD\nport: 443")
+  multiline := secret.New("Other config", "host: dash-board\nport: 443")
+  scattered := secret.New("Other value", "d1234a1234s1234h1234b1234o1234a1234r1234d")
+  split := secret.New("Split config", "host: dash\nboard")
+  entries := []secret.Secret{multiline, scattered, literal, named, split}
+  if got := Execute(entries, "dashboard"); !reflect.DeepEqual(got, []secret.Secret{named, multiline, literal}) {
+    t.Fatalf("Unexpected number of matches: %d", len(got))
+  }
+  if got := Execute(entries, "dash-board"); !reflect.DeepEqual(got, []secret.Secret{multiline}) {
+    t.Fatalf("Unexpected number of literal matches: %d", len(got))
   }
 }
