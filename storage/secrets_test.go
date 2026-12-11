@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jarmo/secrets/crypto"
+	"github.com/jarmo/secrets/secret"
 	"github.com/jarmo/secrets/user"
 	"github.com/jarmo/secrets/vault"
 )
@@ -213,5 +215,66 @@ func TestSecretMutationRechecksRevokedAccess(t *testing.T) {
 	}
 	if entries, err := ReadForUser(path, key); err != nil || len(entries) != 0 {
 		t.Fatalf("Revoked user changed vault: %v, %v", entries, err)
+	}
+}
+
+func TestSecretTimestampsPersistAcrossVaultMutations(t *testing.T) {
+	path, key := mutationVault(t)
+	legacy := secret.Secret{Id: uuid.New(), Name: "legacy", Value: "old"}
+	untouched := secret.Secret{Id: uuid.New(), Name: "untouched", Value: "old"}
+	created := time.Now().UTC().Add(-2 * time.Hour)
+	existing := secret.Secret{Id: uuid.New(), Name: "existing", Value: "old", CreatedAt: created, UpdatedAt: created}
+	if err := WriteForUser(path, key, []secret.Secret{legacy, untouched, existing}); err != nil {
+		t.Fatal(err)
+	}
+	added, err := AddSecret(path, key, "added", "value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added.CreatedAt.IsZero() || added.CreatedAt != added.UpdatedAt {
+		t.Fatal("Missing new timestamps")
+	}
+	edited, err := EditSecret(path, key, legacy.Id, legacy.Name, "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited.CreatedAt.IsZero() || edited.CreatedAt != edited.UpdatedAt {
+		t.Fatal("Missing legacy edit timestamps")
+	}
+	updated, err := EditSecret(path, key, existing.Id, "renamed", existing.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.CreatedAt != created || !updated.UpdatedAt.After(created) {
+		t.Fatal("Incorrect timestamp on edit")
+	}
+	unchanged, err := EditSecret(path, key, existing.Id, updated.Name, updated.Value)
+	if err != nil || unchanged != updated {
+		t.Fatal("Unchanged save modified timestamps", err)
+	}
+	entries, err := ReadForUser(path, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []secret.Secret{edited, untouched, updated, added}
+	if len(entries) != len(want) {
+		t.Fatal("Unexpected number of secrets")
+	}
+	for i, entry := range entries {
+		if entry != want[i] {
+			t.Fatalf("Secret %d changed during encrypted round trip", i)
+		}
+	}
+	if err := WriteForUser(path, key, entries); err != nil {
+		t.Fatal(err)
+	}
+	entries, err = ReadForUser(path, key)
+	if err != nil || len(entries) != len(want) {
+		t.Fatal("Vault rewrite failed", err)
+	}
+	for i, entry := range entries {
+		if entry != want[i] {
+			t.Fatalf("Secret %d changed during vault rewrite", i)
+		}
 	}
 }

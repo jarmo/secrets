@@ -3,6 +3,7 @@ package vault
 import (
   "testing"
   "fmt"
+  "slices"
   "github.com/google/uuid"
   "github.com/jarmo/secrets/secret"
 )
@@ -13,19 +14,10 @@ func TestList(t *testing.T) {
   filter := ""
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
+  expectedListedSecrets := initialSecrets()
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %s, but got %s", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 
@@ -35,13 +27,10 @@ func TestList_WithFilter(t *testing.T) {
   filter := "secret-2"
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := `[
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value]`
+  expectedListedSecrets := initialSecrets()[1:2]
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %s, but got %s", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 
@@ -49,40 +38,32 @@ func TestAdd(t *testing.T) {
   entries := initialSecrets()
 
   addedSecret, newSecrets := Add(entries, "secret-4-name", "secret-4-value")
+  if addedSecret.Name != "secret-4-name" || addedSecret.Value != "secret-4-value" || addedSecret.CreatedAt.IsZero() || addedSecret.CreatedAt != addedSecret.UpdatedAt {
+    t.Fatalf("Expected name %q, value %q and matching non-zero timestamps, but got %#v", "secret-4-name", "secret-4-value", addedSecret)
+  }
   entries = newSecrets
 
   filter := ""
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := fmt.Sprintf(`[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value 
-[%s]
-secret-4-name
-secret-4-value]`, addedSecret.Id)
+  expectedListedSecrets := append(initialSecrets(), addedSecret)
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 
 func TestDelete(t *testing.T) {
   entries := initialSecrets()
+  original := initialSecrets()
 
   id, _ := uuid.Parse("2b57a54a-c70b-4a81-87db-7839d16f0176")
   if deletedSecret, newSecrets, err := Delete(entries, id); err != nil {
     t.Fatal(err)
   } else {
     expectedDeletedSecret := secret.Secret{Id: id, Name: "secret-2-name", Value: "secret-2-value"}
-    if fmt.Sprintf("%v", expectedDeletedSecret) != fmt.Sprintf("%v", deletedSecret) {
-      t.Fatal(fmt.Sprintf("Expected deleted secret to be %s, but got %s", expectedDeletedSecret, deletedSecret))
+    if deletedSecret == nil || *deletedSecret != expectedDeletedSecret {
+      t.Fatalf("Expected deleted secret to be %#v, but got %#v", expectedDeletedSecret, deletedSecret)
     }
     entries = newSecrets
   }
@@ -90,16 +71,10 @@ func TestDelete(t *testing.T) {
   filter := ""
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
+  expectedListedSecrets := []secret.Secret{original[0], original[2]}
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 
@@ -111,7 +86,7 @@ func TestDelete_NonExistingId(t *testing.T) {
   if deletedSecret, newSecrets, err := Delete(entries, id); err.Error() != expectedError {
     t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
   } else if deletedSecret != nil {
-    t.Fatal(fmt.Sprintf("Expected not to return any deleted secrets, but got: %v", deletedSecret))
+    t.Fatalf("Expected not to return any deleted secrets, but got: %#v", deletedSecret)
   } else {
     entries = newSecrets
   }
@@ -119,32 +94,28 @@ func TestDelete_NonExistingId(t *testing.T) {
   filter := ""
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
+  expectedListedSecrets := initialSecrets()
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 
 func TestEdit(t *testing.T) {
   entries := initialSecrets()
+  original := initialSecrets()
+  var expectedEditedSecret secret.Secret
 
   id, _ := uuid.Parse("2b57a54a-c70b-4a81-87db-7839d16f0176")
   if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err != nil {
     t.Fatal(err)
   } else {
-    expectedEditedSecret := secret.Secret{Id: id, Name: "secret-2-new-name", Value: "secret-2-new-value"}
-    if fmt.Sprintf("%v", expectedEditedSecret) != fmt.Sprintf("%v", editedSecret) {
-      t.Fatal(fmt.Sprintf("Expected edited secret to be %s, but got %s", expectedEditedSecret, editedSecret))
+    if editedSecret == nil || editedSecret.CreatedAt.IsZero() || editedSecret.CreatedAt != editedSecret.UpdatedAt {
+      t.Fatalf("Expected first edit to initialize matching non-zero timestamps, but got %#v", editedSecret)
+    }
+    expectedEditedSecret = secret.Secret{Id: id, Name: "secret-2-new-name", Value: "secret-2-new-value", CreatedAt: editedSecret.CreatedAt, UpdatedAt: editedSecret.UpdatedAt}
+    if *editedSecret != expectedEditedSecret {
+      t.Fatalf("Expected edited secret to be %#v, but got %#v", expectedEditedSecret, editedSecret)
     }
 
     entries = newSecrets
@@ -153,19 +124,10 @@ func TestEdit(t *testing.T) {
   filter := ""
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-new-name
-secret-2-new-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
+  expectedListedSecrets := []secret.Secret{original[0], expectedEditedSecret, original[2]}
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 
@@ -177,7 +139,7 @@ func TestEdit_NonExistingId(t *testing.T) {
   if editedSecret, newSecrets, err := Edit(entries, id, "secret-2-new-name", "secret-2-new-value"); err.Error() != expectedError {
     t.Fatalf("Expected to return an error %s, but got %s", expectedError, err.Error())
   } else if editedSecret != nil {
-    t.Fatal(fmt.Sprintf("Expected not to return any edited secrets, but got: %v", editedSecret))
+    t.Fatalf("Expected not to return any edited secrets, but got: %#v", editedSecret)
   } else {
     entries = newSecrets
   }
@@ -185,19 +147,10 @@ func TestEdit_NonExistingId(t *testing.T) {
   filter := ""
   listedSecrets := List(entries, filter)
 
-  expectedListedSecrets := `[
-[0da52a01-302d-4e2f-8200-a4d4226699af]
-secret-1-name
-secret-1-value 
-[2b57a54a-c70b-4a81-87db-7839d16f0176]
-secret-2-name
-secret-2-value 
-[1f947c00-211c-4216-865e-1ca1fcbce693]
-secret-3-name
-secret-3-value]`
+  expectedListedSecrets := initialSecrets()
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %v, but got %v", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets, listedSecrets)
   }
 }
 

@@ -2,7 +2,7 @@ package list
 
 import (
   "testing"
-  "fmt"
+  "slices"
   "github.com/jarmo/secrets/secret"
 )
 
@@ -16,8 +16,8 @@ func TestExecute_WithNameFilter(t *testing.T) {
 
   expectedListedSecrets := [...]secret.Secret{secret3, secret2}
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %s, but got %s", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets[:]) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets[:], listedSecrets)
   }
 }
 
@@ -31,8 +31,8 @@ func TestExecute_WithValueFilter(t *testing.T) {
 
   expectedListedSecrets := [...]secret.Secret{secret2}
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %s, but got %s", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets[:]) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets[:], listedSecrets)
   }
 }
 
@@ -46,8 +46,8 @@ func TestExecute_WithIdFilter(t *testing.T) {
 
   expectedListedSecrets := [...]secret.Secret{secret3}
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %s, but got %s", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets[:]) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets[:], listedSecrets)
   }
 }
 
@@ -61,7 +61,7 @@ func TestExecute_WithoutAnyFilter(t *testing.T) {
 
   expectedListedSecrets := [...]secret.Secret{secret3, secret2, secret1}
 
-  if fmt.Sprintf("%v", listedSecrets) != fmt.Sprintf("%v", expectedListedSecrets) {
-    t.Fatal(fmt.Sprintf("Expected listed secrets to be %s, but got %s", expectedListedSecrets, listedSecrets))
+  if !slices.Equal(listedSecrets, expectedListedSecrets[:]) {
+    t.Fatalf("Expected listed secrets to be:\n%#v\nBut got:\n%#v", expectedListedSecrets[:], listedSecrets)
   }
 }

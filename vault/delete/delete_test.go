@@ -2,7 +2,7 @@ package delete
 
 import (
   "testing"
-  "fmt"
+  "slices"
   "github.com/jarmo/secrets/secret"
 )
 
@@ -15,12 +15,12 @@ func TestExecute(t *testing.T) {
   deletedSecret, newSecrets := Execute(secrets[:], 1)
 
   if deletedSecret != secret2 {
-    t.Fatal(fmt.Sprintf("Expected %s to be deleted, but was %s", secret2, deletedSecret))
+    t.Fatalf("Expected %#v to be deleted, but was %#v", secret2, deletedSecret)
   }
 
   expectedNewSecrets := [...]secret.Secret{secret1, secret3}
 
-  if fmt.Sprintf("%v", newSecrets) != fmt.Sprintf("%v", expectedNewSecrets) {
-    t.Fatal(fmt.Sprintf("Expected new secrets to be %s, but got %s", expectedNewSecrets, newSecrets))
+  if !slices.Equal(newSecrets, expectedNewSecrets[:]) {
+    t.Fatalf("Expected new secrets to be:\n%#v\nBut got:\n%#v", expectedNewSecrets[:], newSecrets)
   }
 }
