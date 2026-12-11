@@ -18,4 +18,6 @@ race: vendor
 vulncheck: vendor
 	GOFLAGS=-mod=mod go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
-.PHONY: vet race vulncheck all test vendor
+release: all race vulncheck
+
+.PHONY: release vet race vulncheck all test vendor
